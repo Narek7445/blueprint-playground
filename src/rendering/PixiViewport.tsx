@@ -158,7 +158,6 @@ export default function PixiViewport() {
         for (const item of visibleItems) {
           const def = definitions.get(item.itemType); if (!def) continue;
           const selected = state.selectedIds.includes(item.id) || state.selectedId === item.id;
-          const flowing = item.state.flowing === true;
           const status = getNodeStatus(item, state.items, index);
           const localTopology = item.itemType === 'pipe' ? pipePorts(item).map(side => {
             const neighbor = getNeighbor(item, side, index);
