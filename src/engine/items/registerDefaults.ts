@@ -16,3 +16,10 @@ registerItem({
   category: 'Transport', color: 0x8b5cf6, footprint: { width: 1, height: 1 },
   defaults: { pipeType: 'energy', pipeRoute: 'left-right' },
 });
+
+registerItem({
+  id: 'battery', name: 'Battery',
+  description: 'Stores energy from connected energy networks and supplies stored energy to connected consumers.',
+  category: 'Power', color: 0x0e9f9a, footprint: { width: 1, height: 1 },
+  defaults: { capacity: 200, energy: 0, transferRate: 10 },
+});

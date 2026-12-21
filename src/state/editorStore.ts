@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { getItem } from '../engine/registry';
 import type { Cell, Direction, ItemId, ItemState, PlacedItem } from '../engine/types';
+import { arePipePortsConnected, pipePorts } from '../engine/pipes';
 
 interface EditorState {
   items: PlacedItem[]; pipePreview: Cell[]; setPipePreview: (cells: Cell[]) => void; selectedId: string | null; selectedIds: string[]; activeTool: 'place' | 'select'; activeItemId: ItemId;
@@ -80,9 +81,9 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     if (!(state.selectedIds.length ? state.selectedIds : [state.selectedId]).includes(item.id)) return item;
     const nextState = { ...item.state, ...patch };
     if (item.itemType === 'switch' && typeof patch.enabled === 'boolean') nextState.value = patch.enabled ? 1 : 0;
-    if (item.itemType === 'energy-generator') {
+    if (item.itemType === 'energy-generator' || item.itemType === 'battery') {
       const capacity = Math.max(0, Number(nextState.capacity) || 0);
-      nextState.capacity = capacity; nextState.generationSpeed = Math.max(0, Number(nextState.generationSpeed) || 0);
+      nextState.capacity = capacity; if (item.itemType === 'energy-generator') nextState.generationSpeed = Math.max(0, Number(nextState.generationSpeed) || 0);
       nextState.energy = Math.min(capacity, Math.max(0, Number(nextState.energy) || 0));
     }
     return { ...item, state: nextState };
@@ -90,15 +91,77 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   advanceEnergy: deltaSeconds => {
     if (!Number.isFinite(deltaSeconds) || deltaSeconds <= 0) return;
     set(state => {
+      const items = state.items.map(item => ({ ...item, state: { ...item.state } }));
+      const byId = new Map(items.map(item => [item.id, item]));
       let changed = false;
-      const items = state.items.map(item => {
-        if (item.itemType !== 'energy-generator') return item;
+      const energyPipes = items.filter(item => item.itemType === 'pipe' && item.state.pipeType === 'energy');
+      const remaining = new Set(energyPipes.map(item => item.id));
+      const components: PlacedItem[][] = [];
+      while (remaining.size) {
+        const firstId = remaining.values().next().value as string;
+        const queue = [byId.get(firstId)!], component: PlacedItem[] = [];
+        remaining.delete(firstId);
+        while (queue.length) {
+          const current = queue.shift()!;
+          component.push(current);
+          for (const candidate of energyPipes) {
+            if (!remaining.has(candidate.id)) continue;
+            if (pipePorts(current).some(side => arePipePortsConnected(current, side, candidate, ((side + 2) % 4) as Direction))) {
+              remaining.delete(candidate.id); queue.push(candidate);
+            }
+          }
+        }
+        components.push(component);
+      }
+      const attachedDevices = (component: PlacedItem[]) => {
+        const ids = new Set<string>();
+        for (const pipe of component) for (const device of items) {
+          if (device.itemType !== 'energy-generator' && device.itemType !== 'battery') continue;
+          const dx = device.x - pipe.x, dy = device.y - pipe.y;
+          const side = dx === 0 && dy === -1 ? 0 : dx === 1 && dy === 0 ? 1 : dx === 0 && dy === 1 ? 2 : dx === -1 && dy === 0 ? 3 : -1;
+          if (side >= 0 && pipePorts(pipe).includes(side as Direction)) ids.add(device.id);
+        }
+        return [...ids].map(id => byId.get(id)!);
+      };
+      for (const item of items) {
+        if (item.itemType !== 'energy-generator') continue;
         const speed = Math.max(0, Number(item.state.generationSpeed) || 0);
         const capacity = Math.max(0, Number(item.state.capacity) || 0);
         const energy = Math.min(capacity, Math.max(0, Number(item.state.energy) || 0) + speed * deltaSeconds);
-        if (energy === item.state.energy) return item;
-        changed = true; return { ...item, state: { ...item.state, energy } };
-      });
+        if (energy !== item.state.energy) { item.state.energy = energy; changed = true; }
+      }
+      for (const component of components) {
+        const devices = attachedDevices(component);
+        const generators = devices.filter(item => item.itemType === 'energy-generator');
+        const batteries = devices.filter(item => item.itemType === 'battery');
+        for (const generator of generators) {
+          let available = Math.max(0, Number(generator.state.energy) || 0);
+          for (const battery of batteries) {
+            if (available <= 0) break;
+            const capacity = Math.max(0, Number(battery.state.capacity) || 0);
+            const stored = Math.max(0, Number(battery.state.energy) || 0);
+            const moved = Math.min(available, 10 * deltaSeconds, Math.max(0, capacity - stored));
+            if (moved <= 0) continue;
+            generator.state.energy = available - moved;
+            battery.state.energy = stored + moved;
+            available -= moved;
+            changed = true;
+          }
+        }
+        for (const source of batteries) {
+          const sourceCapacity = Math.max(0, Number(source.state.capacity) || 0);
+          const sourceEnergy = Math.max(0, Number(source.state.energy) || 0);
+          if (!sourceCapacity || !sourceEnergy) continue;
+          const target = batteries.filter(candidate => candidate.id !== source.id && Number(candidate.state.capacity) > 0)
+            .sort((a, b) => Number(a.state.energy) / Number(a.state.capacity) - Number(b.state.energy) / Number(b.state.capacity))[0];
+          if (!target) continue;
+          const targetCapacity = Math.max(0, Number(target.state.capacity) || 0);
+          const targetEnergy = Math.max(0, Number(target.state.energy) || 0);
+          if (sourceEnergy / sourceCapacity <= targetEnergy / targetCapacity) continue;
+          const moved = Math.min(10 * deltaSeconds, sourceEnergy, targetCapacity - targetEnergy);
+          if (moved > 0) { source.state.energy = sourceEnergy - moved; target.state.energy = targetEnergy + moved; changed = true; }
+        }
+      }
       return changed ? { items } : state;
     });
   },

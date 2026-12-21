@@ -29,6 +29,7 @@ export default function Inspector() {
           <NumberSetting label="Generation speed" value={Number(item.state.generationSpeed)} suffix="E / SEC" onChange={generationSpeed => update({ generationSpeed })} />
           <NumberSetting label="Energy capacity" value={Number(item.state.capacity)} suffix="ENERGY" onChange={capacity => update({ capacity })} />
         </> : null}
+        {commonTypes && item.itemType === 'battery' ? <NumberSetting label="Energy capacity" value={Number(item.state.capacity)} suffix="ENERGY" onChange={capacity => update({ capacity })} /> : null}
         {commonTypes && item.itemType === 'switch' ? <label className="setting-field"><span>Default state</span><button className={item.state.enabled ? 'toggle on' : 'toggle'} onClick={() => update({ enabled: !item.state.enabled })}>{item.state.enabled ? 'ON' : 'OFF'}</button></label> : null}
         {!commonTypes ? <p className="inspector-note">Select objects of the same type to edit their settings together.</p> : null}
         {sharedKeys.filter(key => !['enabled','value','pipeType','pipeRoute','generationSpeed','capacity','energy'].includes(key)).map(key => {
@@ -41,7 +42,7 @@ export default function Inspector() {
       <div className="inspector-actions"><button onClick={rotate}>Rotate all</button><button onClick={clear}>Clear</button><button className="danger" onClick={remove}>Delete all</button></div>
     </aside>;
   }
-  const def = getItem(item.itemType), generator = item.itemType === 'energy-generator', pipe = item.itemType === 'pipe';
+  const def = getItem(item.itemType), generator = item.itemType === 'energy-generator', battery = item.itemType === 'battery', pipe = item.itemType === 'pipe';
   const pipeColor = item.state.pipeType === 'item' ? '#2684d9' : '#8b5cf6';
   const energy = Math.max(0, Number(item.state.energy) || 0), capacity = Math.max(0, Number(item.state.capacity) || 0);
   const fill = capacity > 0 ? Math.min(100, energy / capacity * 100) : 0;
@@ -61,6 +62,7 @@ export default function Inspector() {
       <NumberSetting label="Energy capacity" value={capacity} suffix="ENERGY" onChange={capacity => update({ capacity })} />
       <div className="energy-readout"><div><span>STORED ENERGY</span><strong>{energy.toFixed(1)} <small>/ {capacity.toFixed(1)}</small></strong></div><div className="energy-track"><span style={{ width: fill + '%' }} /></div></div>
     </Section> : null}
+    {battery ? <Section title="BATTERY SETTINGS"><NumberSetting label="Energy capacity" value={capacity} suffix="ENERGY" onChange={capacity => update({ capacity })} /><div className="energy-readout"><div><span>STORED ENERGY</span><strong>{energy.toFixed(1)} <small>/ {capacity.toFixed(1)}</small></strong></div><div className="energy-track"><span style={{ width: fill + '%', background: '#0e9f9a' }} /></div></div><div className="inspector-note">Accepts energy from connected energy pipes and supplies stored energy to connected devices.</div></Section> : null}
     {item.itemType === 'switch' ? <Section title="SWITCH SETTINGS"><label className="setting-field setting-inline"><span>Enabled</span><button className={item.state.enabled ? 'toggle on' : 'toggle'} onClick={() => update({enabled: !item.state.enabled})}>{item.state.enabled ? 'ON · 1' : 'OFF · 0'}</button></label></Section> : null}
     <div className="inspector-actions"><button className="danger" onClick={remove}>Delete object <kbd>DEL</kbd></button></div>
   </aside>;

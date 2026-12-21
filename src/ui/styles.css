@@ -54,3 +54,10 @@ kbd{padding:2px 4px;border:1px solid #dce4ee;border-radius:4px;background:#fff;c
 .hotbar-node-icon svg{display:block;width:24px;height:24px}
 .hotbar-slot.item-slot{min-width:92px;gap:7px}
 @media(max-width:760px){.hotbar-slot.item-slot{min-width:72px;gap:5px}.hotbar-node-icon,.hotbar-node-icon svg{width:21px;height:21px}}
+
+/* Shared node icon treatment in both item pickers. */
+.node-icon-frame{width:32px;height:32px;flex:none;display:grid;place-items:center;border:1px solid color-mix(in srgb,currentColor 34%,#dce4ee);border-radius:9px;background:color-mix(in srgb,currentColor 9%,white)}
+.node-icon-frame svg{display:block;width:24px;height:24px}
+.hotbar-slot.item-slot{min-width:100px;gap:8px}
+.inventory-item{gap:12px;padding:9px 8px}
+@media(max-width:760px){.node-icon-frame{width:29px;height:29px}.node-icon-frame svg{width:22px;height:22px}.hotbar-slot.item-slot{min-width:80px;gap:6px}}

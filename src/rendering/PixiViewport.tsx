@@ -62,7 +62,14 @@ export default function PixiViewport() {
           if (item.itemType === 'pipe') {
             drawPipe(graphic, item, state.items, selected); layer.addChild(graphic); continue;
           }
-          if (item.itemType === 'energy-generator') {
+          if (item.itemType === 'battery') {
+            const capacity = Math.max(0, Number(item.state.capacity) || 0), energy = Math.max(0, Number(item.state.energy) || 0);
+            const ratio = capacity > 0 ? Math.min(1, energy / capacity) : 0;
+            graphic.roundRect(8, 9, TILE_SIZE - 16, TILE_SIZE - 18, 6).fill({ color: 0xe1f7f5 }).stroke({ color: selected ? DESIGN.canvas.selection : 0x0e9f9a, width: selected ? 2.5 : 1.5 });
+            graphic.roundRect(TILE_SIZE / 2 - 6, 5, 12, 5, 2).fill({ color: 0x0e9f9a });
+            if (ratio > 0) graphic.roundRect(11, TILE_SIZE - 12 - ratio * (TILE_SIZE - 26), TILE_SIZE - 22, ratio * (TILE_SIZE - 26), 3).fill({ color: 0x0e9f9a });
+            graphic.moveTo(TILE_SIZE / 2, 15).lineTo(TILE_SIZE / 2, 25).stroke({ color: 0xffffff, width: 2.5, cap: 'round' });
+          } else if (item.itemType === 'energy-generator') {
             const palette = { surface: 0xe1f6eb, border: 0x15945d, core: 0x16a36a, detail: 0xffffff };
             graphic.roundRect(3, 3, TILE_SIZE - 6, TILE_SIZE - 6, 10).fill(palette.surface).stroke({ color: selected ? DESIGN.canvas.selection : palette.border, width: selected ? 2.5 : 1.5 });
             graphic.circle(TILE_SIZE / 2, TILE_SIZE / 2, 11).fill(palette.core);

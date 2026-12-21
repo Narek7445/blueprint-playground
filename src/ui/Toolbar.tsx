@@ -15,6 +15,9 @@ function NodeIcon({ itemId }: { itemId: string }) {
       <circle cx="16" cy="16" r="5" fill="currentColor" stroke="white" strokeWidth="1.5" />
     </svg>;
   }
+  if (itemId === 'battery') {
+    return <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="6" y="8" width="20" height="18" rx="3" fill="none" stroke="currentColor" strokeWidth="2.2" /><path d="M12 8V5h8v3M16 12v10M11 17h10" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /></svg>;
+  }
   if (itemId === 'energy-generator') {
     return <svg viewBox="0 0 32 32" aria-hidden="true">
       <path d="M17.5 2.8 7.2 17h7.2l-1.8 12.2L25 13.8h-7.4l-.1-11Z" fill="currentColor" stroke="currentColor" strokeLinejoin="round" strokeWidth="1" />
@@ -39,9 +42,9 @@ export default function Toolbar() {
       <span className="hotbar-select-icon">↖</span><span>Select</span>
     </button>
     <div className="hotbar-separator" />
-    {items.filter(item => ['switch', 'energy-generator', 'pipe'].includes(item.id)).map(item =>
+    {items.filter(item => ['switch', 'energy-generator', 'battery', 'pipe'].includes(item.id)).map(item =>
       <button key={item.id} className={tool === 'place' && active === item.id ? 'hotbar-slot item-slot active' : 'hotbar-slot item-slot'} onClick={() => setItem(item.id)} title={item.description}>
-        <span className="hotbar-node-icon" style={{ color: '#' + item.color.toString(16).padStart(6, '0') }}><NodeIcon itemId={item.id} /></span>
+        <span className="node-icon-frame" style={{ color: '#' + item.color.toString(16).padStart(6, '0') }}><NodeIcon itemId={item.id} /></span>
         <span>{item.name}</span>
       </button>
     )}
@@ -52,7 +55,7 @@ export default function Toolbar() {
       <div className="inventory-heading"><span>ALL ITEMS</span><span>{items.length}</span></div>
       {items.length ? items.map(item =>
         <button key={item.id} className="inventory-item" onClick={() => { setItem(item.id); setInventoryOpen(false); }}>
-          <span className="inventory-node-icon" style={{ color: '#' + item.color.toString(16).padStart(6, '0') }}><NodeIcon itemId={item.id} /></span>
+          <span className="node-icon-frame" style={{ color: '#' + item.color.toString(16).padStart(6, '0') }}><NodeIcon itemId={item.id} /></span>
           <span className="inventory-item-copy"><strong>{item.name}</strong><small>{item.description}</small></span>
           {active === item.id && tool === 'place' ? <span className="inventory-check">ACTIVE</span> : null}
         </button>
