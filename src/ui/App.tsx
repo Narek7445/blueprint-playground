@@ -1,0 +1,72 @@
+import { useCallback, useEffect, useRef } from 'react';
+import type { PointerEvent, WheelEvent } from 'react';
+import { getItems } from '../engine/registry';
+import '../engine/items/registerDefaults';
+import { TILE_SIZE, worldToCell } from '../engine/geometry';
+import { useEditorStore } from '../state/editorStore';
+import PixiViewport from '../rendering/PixiViewport';
+import Toolbar from './Toolbar';
+import Inspector from './Inspector';
+
+export default function App() {
+  const camera = useEditorStore(s => s.camera);
+  const setCamera = useEditorStore(s => s.setCamera);
+  const activeTool = useEditorStore(s => s.activeTool);
+  const placeItem = useEditorStore(s => s.placeItem);
+  const selectAt = useEditorStore(s => s.selectAt);
+  const clearSelection = useEditorStore(s => s.clearSelection);
+  const itemsCount = useEditorStore(s => s.items.length);
+  const selectedId = useEditorStore(s => s.selectedId);
+  const activeItemId = useEditorStore(s => s.activeItemId);
+  const hostRef = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ x: number; y: number; cx: number; cy: number } | null>(null);
+  const getCell = useCallback((cx: number, cy: number) => {
+    const r = hostRef.current?.getBoundingClientRect();
+    if (!r) return { x: 0, y: 0 };
+    return worldToCell((cx - r.left - r.width / 2 - camera.x) / camera.zoom, (cy - r.top - r.height / 2 - camera.y) / camera.zoom);
+  }, [camera]);
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement) return;
+      if (e.key === 'Delete' || e.key === 'Backspace') useEditorStore.getState().deleteSelected();
+      if (e.key.toLowerCase() === 'r') useEditorStore.getState().rotateSelected();
+      if (e.key === 'Escape') clearSelection();
+      if (e.code === 'Space') document.body.classList.add('space-pan');
+    };
+    const up = (e: KeyboardEvent) => { if (e.code === 'Space') document.body.classList.remove('space-pan'); };
+    window.addEventListener('keydown', down); window.addEventListener('keyup', up);
+    return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); document.body.classList.remove('space-pan'); };
+  }, [clearSelection]);
+  const onDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.button === 1 || e.button === 2 || document.body.classList.contains('space-pan')) {
+      drag.current = { x: e.clientX, y: e.clientY, cx: camera.x, cy: camera.y };
+      e.currentTarget.setPointerCapture(e.pointerId); return;
+    }
+    const c = getCell(e.clientX, e.clientY);
+    if (activeTool === 'select') selectAt(c.x, c.y); else placeItem(c.x, c.y);
+  };
+  const onMove = (e: PointerEvent<HTMLDivElement>) => {
+    if (drag.current) { const d = drag.current; setCamera({ x: d.cx + e.clientX - d.x, y: d.cy + e.clientY - d.y }); }
+  };
+  const onWheel = (e: WheelEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const r = hostRef.current?.getBoundingClientRect(); if (!r) return;
+    const px = e.clientX - r.left - r.width / 2, py = e.clientY - r.top - r.height / 2;
+    const wx = (px - camera.x) / camera.zoom, wy = (py - camera.y) / camera.zoom;
+    const zoom = Math.min(3, Math.max(0.25, camera.zoom * Math.exp(-e.deltaY * 0.001)));
+    setCamera({ zoom, x: px - wx * zoom, y: py - wy * zoom });
+  };
+  const activeName = getItems().find(i => i.id === activeItemId)?.name ?? 'Item';
+  return <main className="app-shell">
+    <header className="topbar"><div className="brand-mark">BP</div><div className="brand-copy"><strong>Blueprint Playground</strong><span>LOGIC SANDBOX</span></div><div className="topbar-spacer" /><div className="status-chip"><span />{itemsCount} OBJECTS</div><button className="top-action" onClick={() => setCamera({ x: 0, y: 0, zoom: 1 })}>Reset view</button></header>
+    <div className="workspace"><Toolbar /><section className="canvas-area">
+      <div className="canvas-toolbar"><span>{activeTool === 'place' ? 'PLACE · ' + activeName : 'SELECT · CLICK AN OBJECT'}</span><span>{Math.round(camera.zoom * 100)}% ZOOM</span></div>
+      <div className="canvas-interaction" ref={hostRef} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }} onWheel={onWheel}
+        onContextMenu={e => { e.preventDefault(); const c = getCell(e.clientX, e.clientY); selectAt(c.x, c.y); }}>
+        <PixiViewport /><div className="canvas-crosshair" />
+      </div>
+      <div className="canvas-footer"><span>SCROLL TO ZOOM</span><span>SPACE + DRAG TO PAN</span><span>R ROTATE</span><span>DEL DELETE</span></div>
+    </section><Inspector /></div>
+    <footer className="bottom-bar"><span>ENGINE <b>ONLINE</b></span><span>GRID {TILE_SIZE} × {TILE_SIZE}</span><span>{selectedId ? '1 SELECTED' : 'NO SELECTION'}</span><span className="version">FOUNDATION BUILD 0.1.0</span></footer>
+  </main>;
+}
