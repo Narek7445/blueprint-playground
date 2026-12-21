@@ -13,7 +13,6 @@ export default function App() {
   const setCamera = useEditorStore(s => s.setCamera);
   const activeTool = useEditorStore(s => s.activeTool);
   const placeItem = useEditorStore(s => s.placeItem);
-  const selectAt = useEditorStore(s => s.selectAt);
   const toggleAt = useEditorStore(s => s.toggleAt);
   const clearSelection = useEditorStore(s => s.clearSelection);
   const itemsCount = useEditorStore(s => s.items.length);
