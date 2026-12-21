@@ -8,7 +8,9 @@ export function getNodeVisualStateSignature(item: PlacedItem): string {
     case 'switch':
       return state.enabled === true ? 'enabled' : 'disabled';
     case 'pipe':
-      return String(state.pipeType ?? 'energy') + ':' + String(state.pipeRoute ?? 'left-right');
+      return String(state.pipeType ?? 'energy') + ':' + String(state.pipeRoute ?? 'left-right') + ':' + String(state.signalLevel ?? 0);
+    case 'signal-block':
+      return String(Math.max(0, Number(state.signalLevel) || 0));
     case 'storage':
       return String(getCurrencyTotal(state)) + ':' + String(Math.max(1, Number(state.capacity) || 1000));
     case 'battery':

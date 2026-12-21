@@ -50,9 +50,14 @@ export function getNodeStatus(item: PlacedItem, items: PlacedItem[], index: Spat
     const enabled = item.state.enabled === true;
     return { label: enabled ? 'ACTIVE' : 'DISABLED', detail: enabled ? 'Output signal is 1.' : 'Output signal is 0.', tone: enabled ? 'active' : 'idle' };
   }
+  if (item.itemType === 'signal-block') {
+    const level = Math.max(0, Math.floor(Number(item.state.signalLevel) || 0));
+    return { label: level > 0 ? 'OUTPUT ACTIVE' : 'NO SIGNAL', detail: `Transmitting signal level ${level} into adjacent signal pipes.`, tone: level > 0 ? 'active' : 'idle' };
+  }
   if (item.itemType === 'pipe') {
     const connections = getAdjacentItems(item, index).filter(({ side, item: other }) =>
       arePipePortsConnected(item, side, other, ((side + 2) % 4) as Direction)).length;
+    if (item.state.pipeType === 'signal') { const level = Math.max(0, Math.floor(Number(item.state.signalLevel) || 0)); return { label: level > 0 ? `SIGNAL ${level}` : 'NO SIGNAL', detail: level > 0 ? `Signal level ${level} is present in this segment.` : 'Signal level is zero in this segment.', tone: level > 0 ? 'active' : 'idle', connections }; }
     return { label: connections ? 'CONNECTED' : 'ISOLATED', detail: connections ? `${connections} port connection${connections === 1 ? '' : 's'} to matching pipes.` : 'No matching pipe is connected to this segment.', tone: connections ? 'active' : 'attention', connections };
   }
   if (item.itemType === 'energy-generator') {

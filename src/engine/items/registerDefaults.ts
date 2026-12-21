@@ -81,3 +81,12 @@ registerItem({
     { label: 'Available', value: `${amount(getCurrencyTotal(item.state))} units`, tone: getCurrencyTotal(item.state) > 0 ? 'active' : 'idle' },
   ] },
 });
+
+
+registerItem({
+  id: 'signal-block', name: 'Signal Block',
+  description: 'Outputs a configurable signal level into connected signal pipes. Signal strength decreases by one for every pipe tile.',
+  category: 'Logic', color: 0x20a66a, visual: { surface: 0xe4f7ec, border: 0x20a66a, accent: 0x20a66a },
+  footprint: { width: 1, height: 1 }, defaults: { signalLevel: 8 },
+  behavior: { getHoverProperties: item => [{ label: 'Output signal', value: String(Math.max(0, Math.floor(Number(item.state.signalLevel) || 0))), tone: Number(item.state.signalLevel) > 0 ? 'active' : 'idle' }] },
+});

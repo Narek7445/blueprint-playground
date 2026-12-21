@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildPipePlacementPlan, findPipeRoutes, pipeExitsFrom, pipePorts } from './pipes';
+import { buildPipePlacementPlan, calculateSignalLevels, findPipeRoutes, pipeExitsFrom, pipePorts } from './pipes';
 import type { Direction, PlacedItem } from './types';
 
 const node = (id: string, itemType: string, x: number, y: number, pipeRoute = 'left-right'): PlacedItem => ({
@@ -92,3 +92,31 @@ describe('pipe topology', () => {
   });
 });
 
+
+
+describe('signal pipe propagation', () => {
+  const signalPipe = (id: string, x: number, level = 0, route = 'left-right'): PlacedItem => ({
+    id, itemType: 'pipe', x, y: 0, rotation: 0, state: { pipeType: 'signal', pipeRoute: route, signalLevel: level },
+  });
+  it('reduces signal by one for every pipe tile and stops at zero', () => {
+    const source: PlacedItem = { id: 'source', itemType: 'signal-block', x: -1, y: 0, rotation: 0, state: { signalLevel: 3 } };
+    const pipes = [signalPipe('p1', 0), signalPipe('p2', 1), signalPipe('p3', 2), signalPipe('p4', 3)];
+    const levels = calculateSignalLevels([source, ...pipes]);
+    expect(pipes.map(pipe => levels.get(pipe.id) ?? 0)).toEqual([2, 1, 0, 0]);
+  });
+  it('uses switch output level one, so its first adjacent segment is zero', () => {
+    const source: PlacedItem = { id: 'switch', itemType: 'switch', x: -1, y: 0, rotation: 0, state: { enabled: true, value: 1 } };
+    const pipe = signalPipe('p1', 0);
+    expect(calculateSignalLevels([source, pipe]).get(pipe.id)).toBe(0);
+  });
+  it('supports stronger signals from multiple sources and respects pipe directions', () => {
+    const source: PlacedItem = { id: 'source', itemType: 'signal-block', x: -1, y: 0, rotation: 0, state: { signalLevel: 5 } };
+    const first = signalPipe('p1', 0);
+    const second = signalPipe('p2', 1);
+    const blocked = signalPipe('p3', 2, 0, 'right-left');
+    const levels = calculateSignalLevels([source, first, second, blocked]);
+    expect(levels.get('p1')).toBe(4);
+    expect(levels.get('p2')).toBe(3);
+    expect(levels.get('p3') ?? 0).toBe(0);
+  });
+});

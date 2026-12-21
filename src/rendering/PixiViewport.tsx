@@ -16,8 +16,10 @@ const SIDE_VECTOR: Record<Direction, { x: number; y: number }> = {
   0: { x: 0, y: -1 }, 1: { x: 1, y: 0 }, 2: { x: 0, y: 1 }, 3: { x: -1, y: 0 },
 };
 function drawPipe(graphic: Graphics, item: PlacedItem, allItems: PlacedItem[], selected: boolean, phase = 0, flowing = false, index: SpatialIndex = buildSpatialIndex(allItems), status = getNodeStatus(item, allItems)) {
-  const itemPipe = item.state.pipeType === 'item';
-  const color = itemPipe ? 0x2684d9 : 0x8b5cf6, pale = itemPipe ? 0xe6f2ff : 0xf0eaff;
+  const itemPipe = item.state.pipeType === 'item', signalPipe = item.state.pipeType === 'signal';
+  const signalActive = Number(item.state.signalLevel ?? 0) > 0;
+  const color = signalPipe ? (signalActive ? 0x20a66a : 0x9aa4b2) : itemPipe ? 0x2684d9 : 0x8b5cf6;
+  const pale = signalPipe ? (signalActive ? 0xe3f7eb : 0xedf0f3) : itemPipe ? 0xe6f2ff : 0xf0eaff;
   const center = TILE_SIZE / 2, edge = 2, ports = pipePorts(item);
   const sides = pipeRouteSides(item);
   const connected = (side: Direction) => {
@@ -225,6 +227,12 @@ export default function PixiViewport() {
               graphic.moveTo(4, offset).lineTo(1, offset).stroke({ color: 0xc58a25, width: 2 });
               graphic.moveTo(TILE_SIZE - 4, offset).lineTo(TILE_SIZE - 1, offset).stroke({ color: 0xc58a25, width: 2 });
             }
+          } else if (item.itemType === 'signal-block') {
+            const color = def.visual?.accent ?? 0x20a66a;
+            graphic.roundRect(4, 4, TILE_SIZE - 8, TILE_SIZE - 8, 8).fill({ color: def.visual?.surface ?? 0xe4f7ec }).stroke({ color: selected ? DESIGN.canvas.selection : def.visual?.border ?? color, width: selected ? 2.5 : 1.5 });
+            graphic.moveTo(10, 34).lineTo(17, 18).lineTo(23, 42).lineTo(29, 27).lineTo(36, 27).stroke({ color, width: 3, cap: 'round', join: 'round' });
+            graphic.circle(TILE_SIZE - 7, 7, 4).fill({ color: 0xffffff });
+            graphic.circle(TILE_SIZE - 7, 7, 2.7).fill({ color: Number(item.state.signalLevel) > 0 ? 0x22a06b : 0x98a2b3 });
           } else if (item.itemType === 'energy-generator') {
             const palette = { surface: def.visual?.surface ?? 0xe1f6eb, border: def.visual?.border ?? 0x15945d, core: def.visual?.accent ?? 0x16a36a, detail: 0xffffff };
             graphic.roundRect(3, 3, TILE_SIZE - 6, TILE_SIZE - 6, 10).fill(palette.surface).stroke({ color: selected ? DESIGN.canvas.selection : palette.border, width: selected ? 2.5 : 1.5 });
@@ -255,7 +263,7 @@ export default function PixiViewport() {
           const previewIndex = buildSpatialIndex(previewItemsWithState);
           for (const item of previewItems) {
             const ghost = new Graphics();
-            const previewColor = item.state.pipeType === 'item' ? 0x2684d9 : 0x8b5cf6;
+            const previewColor = item.state.pipeType === 'item' ? 0x2684d9 : item.state.pipeType === 'signal' ? 0x9aa4b2 : 0x8b5cf6;
             ghost.roundRect(2, 2, TILE_SIZE - 4, TILE_SIZE - 4, 7)
               .fill({ color: previewColor, alpha: 0.12 })
               .stroke({ color: previewColor, alpha: 0.35, width: 1.5 });

@@ -38,6 +38,7 @@ export default function Inspector({ onClose }: { onClose: () => void }) {
           <NumberSetting label="Energy capacity" value={Number(item.state.capacity)} suffix="ENERGY" onChange={capacity => update({ capacity })} />
         </> : null}
         {commonTypes && item.itemType === 'battery' ? <NumberSetting label="Energy capacity" value={Number(item.state.capacity)} suffix="ENERGY" onChange={capacity => update({ capacity })} /> : null}
+        {commonTypes && item.itemType === 'signal-block' ? <NumberSetting label="Signal output level" value={Number(item.state.signalLevel ?? 8)} suffix="LEVELS" onChange={signalLevel => update({ signalLevel: Math.floor(signalLevel) })} /> : null}
         {commonTypes && item.itemType === 'switch' ? <label className="setting-field"><span>Default state</span><button className={item.state.enabled ? 'toggle on' : 'toggle'} onClick={() => update({ enabled: !item.state.enabled })}>{item.state.enabled ? 'ON' : 'OFF'}</button></label> : null}
         {!commonTypes ? <p className="inspector-note">Select objects of the same type to edit their settings together.</p> : null}
         {sharedKeys.filter(key => !['enabled','value','pipeType','pipeRoute','transferRate','generationSpeed','capacity','energy'].includes(key)).map(key => {
@@ -50,8 +51,8 @@ export default function Inspector({ onClose }: { onClose: () => void }) {
       <div className="inspector-actions"><button onClick={rotate}>Rotate all</button><button onClick={clear}>Clear</button><button className="danger" onClick={remove}>Delete all</button></div>
     </aside>;
   }
-  const def = getItem(item.itemType), generator = item.itemType === 'energy-generator', battery = item.itemType === 'battery', pipe = item.itemType === 'pipe', bitGenerator = item.itemType === 'bit-generator';
-  const pipeColor = item.state.pipeType === 'item' ? '#2684d9' : '#8b5cf6';
+  const def = getItem(item.itemType), generator = item.itemType === 'energy-generator', battery = item.itemType === 'battery', pipe = item.itemType === 'pipe', bitGenerator = item.itemType === 'bit-generator', signalBlock = item.itemType === 'signal-block';
+  const pipeColor = item.state.pipeType === 'item' ? '#2684d9' : item.state.pipeType === 'signal' ? '#20a66a' : '#8b5cf6';
   const accentColor = pipe ? pipeColor : `#${(def?.visual?.accent ?? def?.color ?? 0x3972aa).toString(16).padStart(6, '0')}`;
   const nodeStatus = getNodeStatus(item, items);
   const currencyAmounts = Object.entries(getCurrencyAmounts(item.state))
@@ -70,8 +71,8 @@ export default function Inspector({ onClose }: { onClose: () => void }) {
     {pipe ? <Section title="PIPE CONFIGURATION">
       <div className="setting-field pipe-setting-field"><span>Transport type</span><PipeTypeTiles value={String(item.state.pipeType ?? 'energy')} onChange={pipeType => update({ pipeType })} /></div>
       <div className="setting-field pipe-setting-field"><span>Flow route</span><PipeRouteGrid value={String(item.state.pipeRoute ?? 'left-right')} pipeType={String(item.state.pipeType ?? 'energy')} onChange={pipeRoute => update({ pipeRoute })} /></div>
-          <NumberSetting label="Transfer speed" value={Number(item.state.transferRate ?? 10)} suffix={item.state.pipeType === 'item' ? 'ITEMS / SEC' : 'E / SEC'} onChange={transferRate => update({ transferRate })} />
-      <div className="pipe-type-preview"><span style={{ background: pipeColor }} />{item.state.pipeType === 'item' ? 'ITEM PIPE · BLUE' : 'ENERGY PIPE · PURPLE'}</div>
+          <NumberSetting label="Transfer speed" value={Number(item.state.transferRate ?? 10)} suffix={item.state.pipeType === 'item' ? 'ITEMS / SEC' : item.state.pipeType === 'signal' ? 'SIGNAL / TILE' : 'E / SEC'} onChange={transferRate => update({ transferRate })} />
+      <div className="pipe-type-preview"><span style={{ background: pipeColor }} />{item.state.pipeType === 'item' ? 'ITEM PIPE · BLUE' : item.state.pipeType === 'signal' ? `SIGNAL PIPE · ${Number(item.state.signalLevel ?? 0)} LEVEL` : 'ENERGY PIPE · PURPLE'}</div>
       <div className="property"><span>Matching pipe segments</span><strong>{connected}</strong></div><div className="inspector-note">Press E to cycle transport types. Matching ports connect automatically.</div>
     </Section> : null}
     {generator ? <Section title="GENERATOR SETTINGS">
@@ -112,6 +113,7 @@ export default function Inspector({ onClose }: { onClose: () => void }) {
       <button className="wide-action" disabled={storedTotal <= 0} onClick={() => collectFromNode(item.id)}>Collect all currencies <span>→</span></button>
       <div className="inspector-note">Collect transfers every available currency into its matching balance.</div>
     </Section> : null}
+    {signalBlock ? <Section title="SIGNAL OUTPUT"><NumberSetting label="Signal output level" value={Number(item.state.signalLevel ?? 8)} suffix="LEVELS" onChange={signalLevel => update({ signalLevel: Math.floor(signalLevel) })} /><div className="inspector-note">Each signal-pipe tile reduces the signal by 1. Tiles with a signal above 0 glow green; zero-signal tiles remain gray.</div></Section> : null}
     {item.itemType === 'switch' ? <Section title="SWITCH SETTINGS"><label className="setting-field setting-inline"><span>Enabled</span><button className={item.state.enabled ? 'toggle on' : 'toggle'} onClick={() => update({enabled: !item.state.enabled})}>{item.state.enabled ? 'ON · 1' : 'OFF · 0'}</button></label></Section> : null}
     <div className="inspector-actions"><button className="danger" onClick={remove}>Delete object <kbd>DEL</kbd></button></div>
   </aside>;

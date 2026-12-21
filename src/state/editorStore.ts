@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { getItem } from '../engine/registry';
 import type { Cell, Direction, ItemId, ItemState, PlacedItem } from '../engine/types';
-import { arePipePortsConnected, pipePorts, findPipeRoutes, buildPipePlacementPlan, PIPE_TYPES } from '../engine/pipes';
+import { arePipePortsConnected, pipePorts, findPipeRoutes, buildPipePlacementPlan, calculateSignalLevels, PIPE_TYPES } from '../engine/pipes';
 import { buildSpatialIndex, getCachedSpatialIndex, getAt, getAdjacentItems, getNeighbor, querySpatialBounds } from '../engine/spatialIndex';
 import { getCurrencyAmounts } from '../engine/currency';
 
@@ -204,6 +204,15 @@ export const useEditorStore = create<EditorState>((set, get) => {
           transportSources.push(item);
         } else if (item.itemType === 'storage') {
           transportSources.push(item);
+        }
+      }
+      // Signal is recomputed from sources every simulation step; strongest paths win at junctions.
+      const signalLevels = calculateSignalLevels(items, spatialIndex);
+      for (const pipe of items) if (pipe.itemType === 'pipe' && pipe.state.pipeType === 'signal') {
+        const nextLevel = signalLevels.get(pipe.id) ?? 0;
+        if (Number(pipe.state.signalLevel ?? 0) !== nextLevel) {
+          ensureWritable(pipe).state.signalLevel = nextLevel;
+          changed = true;
         }
       }
       const remaining = new Set(energyPipes.map(item => item.id));

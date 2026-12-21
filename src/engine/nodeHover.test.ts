@@ -12,6 +12,9 @@ describe('node hover properties', () => {
     expect(getNodeHoverProperties(node('switch', { enabled: true, value: 1 }), [])[0]).toMatchObject({ label: 'Signal', value: '1 · ON' });
     expect(getNodeHoverProperties(node('switch', { enabled: false, value: 0 }), [])[0]).toMatchObject({ label: 'Signal', value: '0 · OFF' });
   });
+  it('exposes the configured signal-block output', () => {
+    expect(getNodeHoverProperties(node('signal-block', { signalLevel: 7 }), [])[0]).toMatchObject({ label: 'Output signal', value: '7' });
+  });
   it('exposes the main energy generator properties', () => {
     const properties = getNodeHoverProperties(node('energy-generator', { generationSpeed: 30, capacity: 300, energy: 125 }), []);
     expect(properties.map(property => property.label)).toEqual(['Generation', 'Stored energy']);

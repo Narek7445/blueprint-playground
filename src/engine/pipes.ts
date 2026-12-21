@@ -7,7 +7,7 @@ export type PipeRoute =
   | 'right-bottom' | 'bottom-right' | 'top-bottom' | 'bottom-top'
   | 'tee-top' | 'tee-right' | 'tee-bottom' | 'tee-left' | 'cross';
 
-export const PIPE_TYPES = ['energy', 'item'] as const;
+export const PIPE_TYPES = ['energy', 'item', 'signal'] as const;
 export type PipeType = typeof PIPE_TYPES[number];
 
 export const PIPE_ROUTE_OPTIONS: { value: PipeRoute; label: string }[] = [
@@ -177,7 +177,9 @@ export function buildPipePlacementPlan(cells: Cell[], existingItems: PlacedItem[
     ? 'energy'
     : firstSource?.itemType === 'bit-generator' || firstSource?.itemType === 'storage' || firstSource?.itemType === 'collector'
       ? 'item'
-      : undefined;
+      : firstSource?.itemType === 'switch' || firstSource?.itemType === 'signal-block'
+        ? 'signal'
+        : undefined;
   return path.map((cell, position) => {
     const previous = path[position - 1];
     const next = path[position + 1];
@@ -195,7 +197,9 @@ export function buildPipePlacementPlan(cells: Cell[], existingItems: PlacedItem[
       ? 'energy'
       : fromNeighbor?.itemType === 'bit-generator' || fromNeighbor?.itemType === 'storage' || fromNeighbor?.itemType === 'collector'
         ? 'item'
-        : undefined;
+        : fromNeighbor?.itemType === 'switch' || fromNeighbor?.itemType === 'signal-block'
+          ? 'signal'
+          : undefined;
     const pipeType = String(detectedPathType ?? sourceType ?? adjacentPipes.find(Boolean)?.state.pipeType ?? defaultPipeType);
     const ports = new Set<Direction>([from, to]);
     for (const side of [0, 1, 2, 3] as Direction[]) {
@@ -208,4 +212,49 @@ export function buildPipePlacementPlan(cells: Cell[], existingItems: PlacedItem[
       : `${['top', 'right', 'bottom', 'left'][from]}-${['top', 'right', 'bottom', 'left'][to]}`;
     return { x: cell.x, y: cell.y, pipeType, pipeRoute: pipeRoute as PipeRoute };
   });
+}
+
+
+/** Computes the strongest signal reaching each signal-pipe tile. Every pipe tile attenuates the signal by one. */
+export function calculateSignalLevels(items: PlacedItem[], index = buildSpatialIndex(items)): Map<string, number> {
+  const levels = new Map<string, number>();
+  const bestAtEntry = new Map<string, number>();
+  const queue: Array<{ pipe: PlacedItem; entry: Direction; level: number }> = [];
+  const enqueue = (pipe: PlacedItem, entry: Direction, level: number) => {
+    const key = pipe.id + ':' + entry;
+    if (level <= (bestAtEntry.get(key) ?? -1)) return;
+    bestAtEntry.set(key, level);
+    levels.set(pipe.id, Math.max(levels.get(pipe.id) ?? 0, level));
+    if (level > 0) queue.push({ pipe, entry, level });
+  };
+  for (const source of items) {
+    const output = source.itemType === 'switch'
+      ? (source.state.enabled === true ? 1 : 0)
+      : source.itemType === 'signal-block'
+        ? Math.max(0, Math.floor(Number(source.state.signalLevel) || 0))
+        : 0;
+    if (output <= 0) continue;
+    for (const side of [0, 1, 2, 3] as Direction[]) {
+      const pipe = getNeighbor(source, side, index);
+      const entry = ((side + 2) % 4) as Direction;
+      if (pipe?.itemType === 'pipe' && pipe.state.pipeType === 'signal' && pipePorts(pipe).includes(entry)) {
+        enqueue(pipe, entry, Math.max(0, output - 1));
+      }
+    }
+  }
+  let cursor = 0;
+  while (cursor < queue.length) {
+    const current = queue[cursor++];
+    if (bestAtEntry.get(current.pipe.id + ':' + current.entry) !== current.level) continue;
+    const nextLevel = current.level - 1;
+    if (nextLevel < 0) continue;
+    for (const exit of pipeExitsFrom(current.pipe, current.entry)) {
+      const next = getNeighbor(current.pipe, exit, index);
+      const nextEntry = ((exit + 2) % 4) as Direction;
+      if (next?.itemType === 'pipe' && next.state.pipeType === 'signal' && pipePorts(next).includes(nextEntry)) {
+        enqueue(next, nextEntry, nextLevel);
+      }
+    }
+  }
+  return levels;
 }
