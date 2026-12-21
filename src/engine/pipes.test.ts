@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findPipeRoutes, pipeExitsFrom, pipePorts } from './pipes';
+import { buildPipePlacementPlan, findPipeRoutes, pipeExitsFrom, pipePorts } from './pipes';
 import type { Direction, PlacedItem } from './types';
 
 const node = (id: string, itemType: string, x: number, y: number, pipeRoute = 'left-right'): PlacedItem => ({
@@ -28,6 +28,13 @@ describe('pipe topology', () => {
     expect(routes.map(route => route.target.id).sort()).toEqual(['collector', 'storage']);
     expect(routes.every(route => route.segments[0].id === 'tee')).toBe(true);
   });
+  it('uses the same automatic junction plan for preview and placement', () => {
+    const existing = node('existing', 'pipe', 1, 0, 'top-bottom');
+    const plan = buildPipePlacementPlan([{ x: 0, y: 0 }, { x: 0, y: 1 }], [existing]);
+    expect(plan).toHaveLength(2);
+    expect(plan[0].pipeType).toBe('item');
+    expect(plan[0].pipeRoute).toBe('tee-right');
+  });
   it('does not route through a pipe with a different transport type', () => {
     const source = node('source', 'bit-generator', -1, 0);
     const pipe = node('pipe', 'pipe', 0, 0);
@@ -36,3 +43,4 @@ describe('pipe topology', () => {
     expect(findPipeRoutes(source, [source, pipe, storage], 'item')).toHaveLength(0);
   });
 });
+

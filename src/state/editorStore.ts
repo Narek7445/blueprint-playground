@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { getItem } from '../engine/registry';
 import type { Cell, Direction, ItemId, ItemState, PlacedItem } from '../engine/types';
-import { arePipePortsConnected, pipePorts, findPipeRoutes, PIPE_TYPES } from '../engine/pipes';
+import { arePipePortsConnected, pipePorts, findPipeRoutes, buildPipePlacementPlan, PIPE_TYPES } from '../engine/pipes';
 import { buildSpatialIndex, getAdjacentItems, getNeighbor } from '../engine/spatialIndex';
 
 interface EditorState {
@@ -27,49 +27,13 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   placePipePath: cells => {
     const { items, activeItemId } = get();
     if (activeItemId !== 'pipe' || !cells.length) return;
-    const occupied = new Set(items.map(item => `${item.x},${item.y}`));
-    const path = cells.filter((cell, index) =>
-      !occupied.has(`${cell.x},${cell.y}`) &&
-      (index === 0 || cells[index - 1].x !== cell.x || cells[index - 1].y !== cell.y));
-    if (!path.length) return;
-    const directionBetween = (a: Cell, b: Cell): Direction => {
-      if (b.x > a.x) return 1;
-      if (b.x < a.x) return 3;
-      if (b.y > a.y) return 2;
-      return 0;
-    };
-    const created = path.map((cell, index): PlacedItem => {
-      const previous = path[index - 1];
-      const next = path[index + 1];
-      const incoming = previous ? directionBetween(cell, previous) : null;
-      const outgoing = next ? directionBetween(cell, next) : null;
-      const from = incoming ?? (outgoing === null ? 3 : ((outgoing + 2) % 4) as Direction);
-      const to = outgoing ?? (incoming === null ? 1 : ((incoming + 2) % 4) as Direction);
-      const definition = getItem('pipe');
-      const adjacentPipes = ([0, 1, 2, 3] as Direction[]).map(side => {
-        const dx = side === 1 ? 1 : side === 3 ? -1 : 0;
-        const dy = side === 2 ? 1 : side === 0 ? -1 : 0;
-        return items.find(candidate =>
-          candidate.itemType === 'pipe' &&
-          candidate.x === cell.x + dx &&
-          candidate.y === cell.y + dy &&
-          pipePorts(candidate).includes(((side + 2) % 4) as Direction));
-      });
-      const pipeType = adjacentPipes.find(Boolean)?.state.pipeType ?? definition?.defaults.pipeType ?? 'energy';
-      const ports = new Set<Direction>([from, to]);
-      for (const side of [0, 1, 2, 3] as Direction[]) {
-        if (ports.has(side)) continue;
-        const neighbor = adjacentPipes[side];
-        if (neighbor?.state.pipeType === pipeType) ports.add(side);
-      }
-      const route = ports.size === 4 ? 'cross' : ports.size === 3
-        ? `tee-${(['top', 'right', 'bottom', 'left'] as const).find((_, side) => !ports.has(side as Direction))}`
-        : `${['top', 'right', 'bottom', 'left'][from]}-${['top', 'right', 'bottom', 'left'][to]}`;
-      return {
-        id: `item-${nextId++}`, itemType: 'pipe', x: cell.x, y: cell.y, rotation: 0,
-        state: { ...(definition?.defaults ?? { pipeType: 'energy' }), pipeType, pipeRoute: route },
-      };
-    });
+    const definition = getItem('pipe');
+    const plan = buildPipePlacementPlan(cells, items, String(definition?.defaults.pipeType ?? 'energy'));
+    if (!plan.length) return;
+    const created = plan.map((entry): PlacedItem => ({
+      id: `item-${nextId++}`, itemType: 'pipe', x: entry.x, y: entry.y, rotation: 0,
+      state: { ...(definition?.defaults ?? { pipeType: 'energy' }), pipeType: entry.pipeType, pipeRoute: entry.pipeRoute },
+    }));
     set({ items: [...items, ...created], selectedId: created[created.length - 1].id, selectedIds: [created[created.length - 1].id] });
   },
   selectAt: (x, y) => { const found = [...get().items].reverse().find(item => item.x === x && item.y === y); const ids = found ? [found.id] : []; set({ selectedIds: ids, selectedId: ids[0] ?? null }); },

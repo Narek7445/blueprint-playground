@@ -1,4 +1,4 @@
-import type { Direction, PlacedItem } from './types';
+import type { Cell, Direction, PlacedItem } from './types';
 import { buildSpatialIndex, getNeighbor } from './spatialIndex';
 
 export type PipeRoute =
@@ -122,4 +122,54 @@ export function findPipeRoutes(source: PlacedItem, items: PlacedItem[], pipeType
     }
   }
   return [...destinations.values()];
+}
+
+
+export interface PipePlacementPlanEntry extends Cell {
+  pipeType: string;
+  pipeRoute: PipeRoute;
+}
+
+/** Shared route planner used by both the live placement preview and final placement. */
+export function buildPipePlacementPlan(cells: Cell[], existingItems: PlacedItem[], defaultPipeType = 'energy'): PipePlacementPlanEntry[] {
+  const occupied = new Set(existingItems.map(item => `${item.x},${item.y}`));
+  const path: Cell[] = [];
+  const visited = new Set<string>();
+  for (const cell of cells) {
+    const key = `${cell.x},${cell.y}`;
+    if (occupied.has(key) || visited.has(key)) continue;
+    visited.add(key);
+    path.push(cell);
+  }
+  const index = buildSpatialIndex(existingItems);
+  const directionBetween = (a: Cell, b: Cell): Direction => {
+    if (b.x > a.x) return 1;
+    if (b.x < a.x) return 3;
+    if (b.y > a.y) return 2;
+    return 0;
+  };
+  return path.map((cell, position) => {
+    const previous = path[position - 1];
+    const next = path[position + 1];
+    const incoming = previous ? directionBetween(cell, previous) : null;
+    const outgoing = next ? directionBetween(cell, next) : null;
+    const from = incoming ?? (outgoing === null ? 3 : ((outgoing + 2) % 4) as Direction);
+    const to = outgoing ?? (incoming === null ? 1 : ((incoming + 2) % 4) as Direction);
+    const anchor: PlacedItem = { id: 'pipe-preview-anchor', itemType: 'pipe', x: cell.x, y: cell.y, rotation: 0, state: {} };
+    const adjacentPipes = ([0, 1, 2, 3] as Direction[]).map(side => {
+      const neighbor = getNeighbor(anchor, side, index);
+      return neighbor?.itemType === 'pipe' && pipePorts(neighbor).includes(((side + 2) % 4) as Direction) ? neighbor : undefined;
+    });
+    const pipeType = String(adjacentPipes.find(Boolean)?.state.pipeType ?? defaultPipeType);
+    const ports = new Set<Direction>([from, to]);
+    for (const side of [0, 1, 2, 3] as Direction[]) {
+      if (ports.has(side)) continue;
+      const neighbor = adjacentPipes[side];
+      if (neighbor?.state.pipeType === pipeType) ports.add(side);
+    }
+    const pipeRoute = ports.size === 4 ? 'cross' : ports.size === 3
+      ? `tee-${(['top', 'right', 'bottom', 'left'] as const).find((_, side) => !ports.has(side as Direction))}`
+      : `${['top', 'right', 'bottom', 'left'][from]}-${['top', 'right', 'bottom', 'left'][to]}`;
+    return { x: cell.x, y: cell.y, pipeType, pipeRoute: pipeRoute as PipeRoute };
+  });
 }
