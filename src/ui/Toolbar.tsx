@@ -74,27 +74,26 @@ export default function Toolbar() {
     <button className={inventoryOpen ? 'inventory-button active' : 'inventory-button'} onClick={() => setInventoryOpen(open => !open)} aria-expanded={inventoryOpen}>
       <span className="inventory-plus">+</span><span>Inventory</span>
     </button>
-  </div>
-  {inventoryOpen && <div className="inventory-overlay" role="presentation" onPointerDown={event => { if (event.target === event.currentTarget) setInventoryOpen(false); }}>
-    <section className="inventory-dialog" role="dialog" aria-modal="true" aria-label="Inventory">
-      <header className="inventory-dialog-header">
-        <div><span className="inventory-eyebrow">BLUEPRINT PLAYGROUND</span><h2>Inventory</h2><p>Browse and select objects for your blueprint.</p></div>
-        <button className="inventory-close" onClick={() => setInventoryOpen(false)} aria-label="Close inventory">×</button>
-      </header>
-      <label className="inventory-search"><span>⌕</span><input autoFocus value={search} onChange={event => setSearch(event.target.value)} placeholder="Search items..." aria-label="Search inventory" /><kbd>ESC</kbd></label>
-      <div className="inventory-results-heading"><span>ALL ITEMS</span><span>{filteredItems.length} / {items.length}</span></div>
-      <div className="inventory-grid">
-        {filteredItems.map(item =>
-          <button key={item.id} className={active === item.id && tool === 'place' ? 'inventory-card selected' : 'inventory-card'} onClick={() => { setItem(item.id); setInventoryOpen(false); setSearch(''); }}>
-            <span className="inventory-card-icon" style={{ color: '#' + item.color.toString(16).padStart(6, '0') }}><NodeIcon itemId={item.id} /></span>
-            <span className="inventory-card-copy"><strong>{item.name}</strong><small>{item.category}</small><p>{item.description}</p></span>
-            {active === item.id && tool === 'place' ? <span className="inventory-check">SELECTED</span> : <span className="inventory-card-arrow">↗</span>}
-          </button>
-        )}
-        {!filteredItems.length ? <div className="inventory-no-results">No items match “{search}”. Try another search.</div> : null}
-      </div>
-      <footer className="inventory-dialog-footer"><span>{items.length} registered objects</span><span>Choose an object to start placing it</span></footer>
-    </section>
-  </div>}
+    {inventoryOpen && <div className="inventory-overlay" role="presentation" onPointerDown={event => { if (event.target === event.currentTarget) setInventoryOpen(false); }}>
+      <section className="inventory-dialog" role="dialog" aria-modal="true" aria-label="Inventory">
+        <header className="inventory-dialog-header">
+          <div><span className="inventory-eyebrow">BLUEPRINT PLAYGROUND</span><h2>Inventory</h2><p>Browse and select objects for your blueprint.</p></div>
+          <button className="inventory-close" onClick={() => setInventoryOpen(false)} aria-label="Close inventory">×</button>
+        </header>
+        <label className="inventory-search"><span>⌕</span><input autoFocus value={search} onChange={event => setSearch(event.target.value)} placeholder="Search items..." aria-label="Search inventory" /><kbd>ESC</kbd></label>
+        <div className="inventory-results-heading"><span>ALL ITEMS</span><span>{filteredItems.length} / {items.length}</span></div>
+        <div className="inventory-grid">
+          {filteredItems.map(item =>
+            <button key={item.id} className={active === item.id && tool === 'place' ? 'inventory-card selected' : 'inventory-card'} onClick={() => { setItem(item.id); setInventoryOpen(false); setSearch(''); }}>
+              <span className="inventory-card-icon" style={{ color: '#' + item.color.toString(16).padStart(6, '0') }}><NodeIcon itemId={item.id} /></span>
+              <span className="inventory-card-copy"><strong>{item.name}</strong><small>{item.category}</small><p>{item.description}</p></span>
+              {active === item.id && tool === 'place' ? <span className="inventory-check">SELECTED</span> : <span className="inventory-card-arrow">↗</span>}
+            </button>
+          )}
+          {!filteredItems.length ? <div className="inventory-no-results">No items match “{search}”. Try another search.</div> : null}
+        </div>
+        <footer className="inventory-dialog-footer"><span>{items.length} registered objects</span><span>Choose an object to start placing it</span></footer>
+      </section>
+    </div>}
   </div>;
 }
