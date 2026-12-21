@@ -61,13 +61,13 @@ export default function Inspector() {
     <div className="inspector-object"><span className="object-color" style={{background:'#'+(def?.color ?? 0x8793a4).toString(16).padStart(6,'0')}}/><div><strong>{def?.name}</strong><span>{def?.category ?? 'Object'}</span></div><button className="icon-button" onClick={clear} title="Deselect">×</button></div>
     <div className="inspector-description">{def?.description}</div>
     <Section title="LIVE STATUS"><div className="node-status-row"><span className={`node-status-indicator ${nodeStatus.tone}`} /><strong className={`node-status-label ${nodeStatus.tone}`}>{nodeStatus.label}</strong></div><p className="node-status-detail">{nodeStatus.detail}</p></Section>
-    <Section title="TRANSFORM"><div className="property"><span>Position</span><strong>{item.x}, {item.y}</strong></div><div className="property"><span>Rotation</span><strong>{item.rotation * 90}°</strong></div><button className="wide-action" onClick={rotate}>Rotate 90° <kbd>R</kbd></button></Section>
+    <Section title="TRANSFORM"><div className="property"><span>Position</span><strong>{item.x}, {item.y}</strong></div><div className="property"><span>Rotation</span><strong>{item.rotation * 90}°</strong></div><button className="wide-action" onClick={rotate} aria-label="Rotate selected node 90 degrees">Rotate node 90° <span>↻</span></button></Section>
     {pipe ? <Section title="PIPE CONFIGURATION">
       <label className="setting-field"><span>Transport type</span><select className="pipe-type-select" value={String(item.state.pipeType ?? 'energy')} onChange={event => update({ pipeType: event.target.value })}><option value="energy">Energy</option><option value="item">Items</option></select></label>
       <label className="setting-field"><span>Flow route</span><select className="pipe-type-select" value={String(item.state.pipeRoute ?? 'left-right')} onChange={event => update({ pipeRoute: event.target.value })}>{PIPE_ROUTE_OPTIONS.map(route => <option key={route.value} value={route.value}>{route.label}</option>)}</select></label>
           <NumberSetting label="Transfer speed" value={Number(item.state.transferRate ?? 10)} suffix={item.state.pipeType === 'item' ? 'ITEMS / SEC' : 'E / SEC'} onChange={transferRate => update({ transferRate })} />
       <div className="pipe-type-preview"><span style={{ background: pipeColor }} />{item.state.pipeType === 'item' ? 'ITEM PIPE · BLUE' : 'ENERGY PIPE · PURPLE'}</div>
-      <div className="property"><span>Matching pipe segments</span><strong>{connected}</strong></div><div className="inspector-note">Use E to change transport type. Matching ports connect automatically.</div>
+      <div className="property"><span>Matching pipe segments</span><strong>{connected}</strong></div><div className="inspector-note">Press E to cycle transport types. Matching ports connect automatically.</div>
     </Section> : null}
     {generator ? <Section title="GENERATOR SETTINGS">
       <NumberSetting label="Generation speed" value={Number(item.state.generationSpeed)} suffix="E / SEC" onChange={generationSpeed => update({ generationSpeed })} />
@@ -90,11 +90,11 @@ export default function Inspector() {
         return <>
           <div className="property"><span>Production</span><strong className="currency-production">1 <CurrencyIcon /> / SEC</strong></div>
           <div className="property"><span>Energy cost</span><strong>30 E / SEC</strong></div>
-          <div className="energy-readout"><div><span>INTERNAL CURRENCY BUFFER</span><strong>{formatNumber(bitBuffer)} <small>/ {formatNumber(bitCapacity)}</small></strong></div><div className="energy-track"><span style={{ width: fillPercent + '%', background: '#d69a32' }} /></div></div>
+          <div className="energy-readout"><div><span>INTERNAL CURRENCY BUFFER</span><strong>{formatNumber(Math.floor(bitBuffer))} <small>/ {formatNumber(Math.floor(bitCapacity))}</small></strong></div><div className="energy-track"><span style={{ width: fillPercent + '%', background: '#d69a32' }} /></div></div>
           <div className="property"><span>Switch</span><strong>{switchReady ? 'ENABLED' : 'NOT CONNECTED'}</strong></div>
           <div className="property"><span>Output</span><strong>{outputConnected ? 'ITEM PIPE READY' : 'NO ITEM PIPE'}</strong></div>
           <div className="property"><span>Status</span><strong className={active ? 'production-active' : ''}>{full ? 'BUFFER FULL' : active ? 'PRODUCING' : 'IDLE'}</strong></div>
-          <div className="inspector-note">Production stops when the 25-unit buffer is full. Connect an item pipe to move bits into Storage or a Collector.</div>
+          <div className="inspector-note">Production pauses at capacity. Connect an item pipe to move whole bits into Storage or a Collector.</div>
         </>;
       })()}
     </Section> : null}

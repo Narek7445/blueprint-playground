@@ -63,7 +63,7 @@ export default function App() {
       const now = performance.now();
       useEditorStore.getState().advanceEnergy((now - previous) / 1000);
       previous = now;
-    }, 100);
+    }, 1000);
     return () => window.clearInterval(timer);
   }, []);
   const onDown = (e: PointerEvent<HTMLDivElement>) => {

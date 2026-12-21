@@ -231,8 +231,11 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         const bufferCapacity = Math.max(0, Number(bitGenerator.state.bitCapacity ?? 25) || 0);
         const stored = Math.min(bufferCapacity, Math.max(0, Number(bitGenerator.state.bitBuffer) || 0));
         bitGenerator.state.bitBuffer = stored;
-        const freeSpace = Math.max(0, bufferCapacity - stored);
+        const wholeCapacity = Math.floor(bufferCapacity);
+        const wholeStored = Math.floor(stored);
+        const freeSpace = Math.max(0, wholeCapacity - wholeStored);
         if (freeSpace <= 0) continue;
+        const progress = Math.min(0.999999, Math.max(0, Number(bitGenerator.state.bitProgress) || 0));
         const adjacent = (candidate: PlacedItem) => Math.abs(candidate.x - bitGenerator.x) + Math.abs(candidate.y - bitGenerator.y) === 1;
         const hasEnabledSwitch = items.some(candidate => candidate.itemType === 'switch' && candidate.state.enabled === true && adjacent(candidate));
         if (!hasEnabledSwitch) continue;
@@ -246,7 +249,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         }
         const sources = [...sourceIds].map(id => byId.get(id)).filter((candidate): candidate is PlacedItem => !!candidate);
         if (!sources.length) continue;
-        let energyNeeded = Math.min(deltaSeconds, freeSpace) * 30;
+        let energyNeeded = Math.min(1 - progress, freeSpace) * 30;
         let energyConsumed = 0;
         for (const source of sources) {
           if (energyNeeded <= 0) break;
@@ -257,9 +260,11 @@ export const useEditorStore = create<EditorState>((set, get) => ({
           energyNeeded -= consumed;
           energyConsumed += consumed;
         }
-        const produced = energyConsumed / 30;
-        if (produced > 0) {
-          bitGenerator.state.bitBuffer = stored + produced;
+        const accumulated = progress + energyConsumed / 30;
+        const produced = Math.min(freeSpace, Math.floor(accumulated + 1e-9));
+        bitGenerator.state.bitProgress = accumulated - produced;
+        if (produced > 0 || energyConsumed > 0) {
+          bitGenerator.state.bitBuffer = wholeStored + produced;
           changed = true;
         }
       }
