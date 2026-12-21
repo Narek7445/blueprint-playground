@@ -39,6 +39,6 @@ registerItem({
 registerItem({
   id: 'collector', name: 'Collector',
   description: 'Collects currencies delivered through item pipes. Withdraw them into your balance from its interface.',
-  category: 'Economy', color: 0xd69a32, footprint: { width: 1, height: 1 },
+  category: 'Economy', color: 0xe05252, footprint: { width: 1, height: 1 },
   defaults: { currency_bits: 0 },
 });
