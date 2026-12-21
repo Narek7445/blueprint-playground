@@ -61,3 +61,10 @@ kbd{padding:2px 4px;border:1px solid #dce4ee;border-radius:4px;background:#fff;c
 .hotbar-slot.item-slot{min-width:100px;gap:8px}
 .inventory-item{gap:12px;padding:9px 8px}
 @media(max-width:760px){.node-icon-frame{width:29px;height:29px}.node-icon-frame svg{width:22px;height:22px}.hotbar-slot.item-slot{min-width:80px;gap:6px}}
+
+.selection-marquee{position:absolute;z-index:4;pointer-events:none;border:1px solid #438bd0;background:rgba(64,145,220,.13);border-radius:2px}
+.currency-icon{width:17px;height:17px;display:inline-block;vertical-align:middle;flex:none}
+.currency-chip{display:flex;align-items:center;gap:7px;padding:6px 10px;border:1px solid #ead9b7;border-radius:7px;background:#fffaf0;color:#8a621d}
+.currency-chip strong{font:11px 'DM Mono',monospace;color:#7b571a}
+.currency-production{display:inline-flex;align-items:center;gap:4px}
+.currency-production .currency-icon{width:14px;height:14px}

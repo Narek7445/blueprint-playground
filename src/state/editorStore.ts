@@ -8,7 +8,7 @@ interface EditorState {
   camera: { x: number; y: number; zoom: number };
   placeItem: (x: number, y: number) => void; placePipePath: (cells: Cell[]) => void; selectAt: (x: number, y: number) => void;
   toggleSelectionAt: (x: number, y: number, additive?: boolean) => void;
-  selectAll: () => void; toggleAt: (x: number, y: number) => void;
+  selectAll: () => void; selectInRect: (x1: number, y1: number, x2: number, y2: number, additive?: boolean) => void; toggleAt: (x: number, y: number) => void;
   deleteSelected: () => void; rotateSelected: () => void;
   updateSelectedState: (patch: ItemState) => void; advanceEnergy: (deltaSeconds: number) => void;
   setActiveItem: (id: ItemId) => void; setTool: (tool: 'place' | 'select') => void;
@@ -65,6 +65,12 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     set({ selectedIds: ids, selectedId: ids[0] ?? null });
   },
   selectAll: () => { const ids = get().items.map(item => item.id); set({ selectedIds: ids, selectedId: ids[0] ?? null }); },
+  selectInRect: (x1, y1, x2, y2, additive = false) => {
+    const minX = Math.min(x1, x2), maxX = Math.max(x1, x2), minY = Math.min(y1, y2), maxY = Math.max(y1, y2);
+    const found = get().items.filter(item => item.x >= minX && item.x <= maxX && item.y >= minY && item.y <= maxY).map(item => item.id);
+    const ids = additive ? [...new Set([...get().selectedIds, ...found])] : found;
+    set({ selectedIds: ids, selectedId: ids[0] ?? null });
+  },
   toggleAt: (x, y) => {
     const found = [...get().items].reverse().find(item => item.x === x && item.y === y);
     if (!found) { set({ selectedId: null, selectedIds: [] }); return; }
@@ -125,7 +131,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       };
       for (const item of items) {
         if (item.itemType !== 'energy-generator') continue;
-        const speed = Math.max(0, Number(item.state.generationSpeed) || 0);
+        const speed = Math.max(0, Number(item.state.generationSpeed ?? 30) || 0);
         const capacity = Math.max(0, Number(item.state.capacity) || 0);
         const energy = Math.min(capacity, Math.max(0, Number(item.state.energy) || 0) + speed * deltaSeconds);
         if (energy !== item.state.energy) { item.state.energy = energy; changed = true; }
@@ -176,9 +182,15 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         const adjacent = (candidate: PlacedItem) => Math.abs(candidate.x - bitGenerator.x) + Math.abs(candidate.y - bitGenerator.y) === 1;
         const hasEnabledSwitch = items.some(candidate => candidate.itemType === 'switch' && candidate.state.enabled === true && adjacent(candidate));
         if (!hasEnabledSwitch) continue;
-        const sources = items.filter(candidate =>
+        const sourceIds = new Set(items.filter(candidate =>
           (candidate.itemType === 'energy-generator' || candidate.itemType === 'battery') && adjacent(candidate),
-        );
+        ).map(candidate => candidate.id));
+        for (const pipe of energyPipes) {
+          if (Math.abs(pipe.x - bitGenerator.x) + Math.abs(pipe.y - bitGenerator.y) !== 1) continue;
+          const network = components.find(component => component.some(segment => segment.id === pipe.id));
+          if (network) for (const source of attachedDevices(network)) sourceIds.add(source.id);
+        }
+        const sources = [...sourceIds].map(id => byId.get(id)).filter((candidate): candidate is PlacedItem => !!candidate);
         if (!sources.length) continue;
         let energyNeeded = 30 * deltaSeconds;
         let energyConsumed = 0;

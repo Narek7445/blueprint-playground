@@ -2,6 +2,7 @@ import { getItem } from '../engine/registry';
 import { PIPE_ROUTE_OPTIONS } from '../engine/pipes';
 import { useEditorStore } from '../state/editorStore';
 import { formatNumber } from '../engine/formatNumber';
+import CurrencyIcon from './CurrencyIcon';
 
 function NumberSetting({ label, value, suffix, onChange }: { label: string; value: number; suffix?: string; onChange: (value: number) => void }) {
   return <label className="setting-field"><span>{label}</span><div className="setting-input-wrap"><input type="number" min="0" step="any" value={Number.isFinite(value) ? value : 0} onChange={event => onChange(Math.max(0, Number(event.target.value) || 0))} /><small>{suffix}</small></div></label>;
@@ -65,7 +66,7 @@ export default function Inspector() {
       <NumberSetting label="Energy capacity" value={capacity} suffix="ENERGY" onChange={capacity => update({ capacity })} />
       <div className="energy-readout"><div><span>STORED ENERGY</span><strong>{formatNumber(energy)} <small>/ {formatNumber(capacity)}</small></strong></div><div className="energy-track"><span style={{ width: fill + '%' }} /></div></div>
     </Section> : null}
-    {battery ? <Section title="BATTERY SETTINGS"><NumberSetting label="Energy capacity" value={capacity} suffix="ENERGY" onChange={capacity => update({ capacity })} /><div className="energy-readout"><div><span>STORED ENERGY</span><strong>{energy.toFixed(1)} <small>/ {capacity.toFixed(1)}</small></strong></div><div className="energy-track"><span style={{ width: fill + '%', background: '#0e9f9a' }} /></div></div><div className="inspector-note">Accepts energy from connected energy pipes and supplies stored energy to connected devices.</div></Section> : null}
+    {battery ? <Section title="BATTERY SETTINGS"><NumberSetting label="Energy capacity" value={capacity} suffix="ENERGY" onChange={capacity => update({ capacity })} /><div className="energy-readout"><div><span>STORED ENERGY</span><strong>{formatNumber(energy)} <small>/ {formatNumber(capacity)}</small></strong></div><div className="energy-track"><span style={{ width: fill + '%', background: '#0e9f9a' }} /></div></div><div className="inspector-note">Accepts energy from connected energy pipes and supplies stored energy to connected devices.</div></Section> : null}
     {bitGenerator ? <Section title="BIT GENERATOR">
       {(() => {
         const adjacent = (candidate: typeof item) => Math.abs(candidate.x - item.x) + Math.abs(candidate.y - item.y) === 1;
@@ -74,12 +75,12 @@ export default function Inspector() {
         const available = sources.reduce((sum, source) => sum + Math.max(0, Number(source.state.energy) || 0), 0);
         const active = switchReady && sources.length > 0 && available > 0;
         return <>
-          <div className="property"><span>Production</span><strong>1 BIT / SEC</strong></div>
+          <div className="property"><span>Production</span><strong className="currency-production">1 <CurrencyIcon /> / SEC</strong></div>
           <div className="property"><span>Energy cost</span><strong>30 E / SEC</strong></div>
           <div className="property"><span>Switch</span><strong>{switchReady ? 'ENABLED' : 'NOT CONNECTED'}</strong></div>
           <div className="property"><span>Energy available</span><strong>{formatNumber(available)}</strong></div>
           <div className="property"><span>Status</span><strong className={active ? 'production-active' : ''}>{active ? 'PRODUCING' : 'IDLE'}</strong></div>
-          <div className="inspector-note">Place an enabled Switch and an Energy Generator or charged Battery in adjacent tiles. Energy is consumed directly from the neighboring source.</div>
+          <div className="inspector-note">Place an enabled Switch and an Energy Generator or charged Battery in adjacent tiles, or connect the generator through an energy pipe. The source must supply at least 30 energy per second.</div>
         </>;
       })()}
     </Section> : null}

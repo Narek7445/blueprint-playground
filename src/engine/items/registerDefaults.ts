@@ -8,7 +8,7 @@ registerItem({
   id: 'energy-generator', name: 'Energy Generator',
   description: 'Produces energy continuously and stores it up to its configured capacity.', category: 'Power',
   color: 0x16a36a, footprint: { width: 1, height: 1 },
-  defaults: { generationSpeed: 5, capacity: 100, energy: 0 },
+  defaults: { generationSpeed: 30, capacity: 300, energy: 0 },
 });
 registerItem({
   id: 'pipe', name: 'Pipe',
@@ -26,6 +26,6 @@ registerItem({
 
 registerItem({
   id: 'bit-generator', name: 'Bit Generator',
-  description: 'Generates 1 bit per second by consuming 30 energy per second while next to an enabled switch and an energy source.',
+  description: 'Generates 1 currency unit per second by consuming 30 energy per second while next to an enabled switch and an energy source.',
   category: 'Production', color: 0xd69a32, footprint: { width: 1, height: 1 }, defaults: {},
 });
