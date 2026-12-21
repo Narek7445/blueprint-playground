@@ -10,6 +10,7 @@ interface EditorState {
   camera: { x: number; y: number; zoom: number };
   placeItem: (x: number, y: number) => void;
   selectAt: (x: number, y: number) => void;
+  toggleAt: (x: number, y: number) => void;
   deleteSelected: () => void;
   rotateSelected: () => void;
   updateSelectedState: (patch: ItemState) => void;
@@ -33,6 +34,17 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   selectAt: (x, y) => {
     const found = [...get().items].reverse().find(item => item.x === x && item.y === y);
     set({ selectedId: found?.id ?? null });
+  },
+  toggleAt: (x, y) => {
+    const found = [...get().items].reverse().find(item => item.x === x && item.y === y);
+    if (!found) { set({ selectedId: null }); return; }
+    set(state => ({
+      selectedId: found.id,
+      items: state.items.map(item => item.id !== found.id ? item : {
+        ...item,
+        state: { ...item.state, enabled: item.state.enabled !== true, value: item.state.enabled === true ? 0 : 1 },
+      }),
+    }));
   },
   deleteSelected: () => {
     const id = get().selectedId;

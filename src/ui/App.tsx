@@ -14,6 +14,7 @@ export default function App() {
   const activeTool = useEditorStore(s => s.activeTool);
   const placeItem = useEditorStore(s => s.placeItem);
   const selectAt = useEditorStore(s => s.selectAt);
+  const toggleAt = useEditorStore(s => s.toggleAt);
   const clearSelection = useEditorStore(s => s.clearSelection);
   const itemsCount = useEditorStore(s => s.items.length);
   const selectedId = useEditorStore(s => s.selectedId);
@@ -43,7 +44,7 @@ export default function App() {
       e.currentTarget.setPointerCapture(e.pointerId); return;
     }
     const c = getCell(e.clientX, e.clientY);
-    if (activeTool === 'select') selectAt(c.x, c.y); else placeItem(c.x, c.y);
+    if (activeTool === 'select') toggleAt(c.x, c.y); else placeItem(c.x, c.y);
   };
   const onMove = (e: PointerEvent<HTMLDivElement>) => {
     if (drag.current) { const d = drag.current; setCamera({ x: d.cx + e.clientX - d.x, y: d.cy + e.clientY - d.y }); }

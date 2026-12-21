@@ -40,14 +40,15 @@ export default function PixiViewport() {
           const graphic = new Graphics();
           const selected = state.selectedId === item.id;
           const enabled = item.state.enabled === true;
-          graphic.roundRect(DESIGN.item.inset, DESIGN.item.inset, TILE_SIZE - DESIGN.item.inset * 2, TILE_SIZE - DESIGN.item.inset * 2, DESIGN.item.cornerRadius)
-            .fill({ color: DESIGN.item.surface })
-            .stroke({ color: selected ? DESIGN.canvas.selection : DESIGN.item.border, width: selected ? 2.5 : 1.25 });
-          // Center the status indicator precisely on the tile's midpoint.
+          const palette = enabled ? DESIGN.switch.enabled : DESIGN.switch.disabled;
+          // The complete switch uses one state palette, not just its center indicator.
+          graphic.roundRect(DESIGN.switch.inset, DESIGN.switch.inset, TILE_SIZE - DESIGN.switch.inset * 2, TILE_SIZE - DESIGN.switch.inset * 2, DESIGN.switch.cornerRadius)
+            .fill({ color: palette.surface })
+            .stroke({ color: selected ? DESIGN.canvas.selection : palette.border, width: selected ? 2.5 : 1.25 });
           graphic.circle(TILE_SIZE / 2, TILE_SIZE / 2, DESIGN.switch.radius)
-            .fill({ color: enabled ? DESIGN.switch.enabled : DESIGN.switch.disabled });
+            .fill({ color: palette.indicator });
           graphic.circle(TILE_SIZE / 2, TILE_SIZE / 2, DESIGN.switch.centerRadius)
-            .fill({ color: DESIGN.switch.center });
+            .fill({ color: palette.center });
           graphic.position.set(item.x * TILE_SIZE, item.y * TILE_SIZE);
           graphic.rotation = item.rotation * Math.PI / 2;
           layer.addChild(graphic);
