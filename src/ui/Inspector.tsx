@@ -3,6 +3,7 @@ import { PIPE_ROUTE_OPTIONS } from '../engine/pipes';
 import { useEditorStore } from '../state/editorStore';
 import { formatNumber } from '../engine/formatNumber';
 import CurrencyIcon from './CurrencyIcon';
+import { getNodeStatus } from '../engine/nodeStatus';
 
 function NumberSetting({ label, value, suffix, onChange }: { label: string; value: number; suffix?: string; onChange: (value: number) => void }) {
   return <label className="setting-field"><span>{label}</span><div className="setting-input-wrap"><input type="number" min="0" step="any" value={Number.isFinite(value) ? value : 0} onChange={event => onChange(Math.max(0, Number(event.target.value) || 0))} /><small>{suffix}</small></div></label>;
@@ -47,6 +48,7 @@ export default function Inspector() {
   }
   const def = getItem(item.itemType), generator = item.itemType === 'energy-generator', battery = item.itemType === 'battery', pipe = item.itemType === 'pipe', bitGenerator = item.itemType === 'bit-generator';
   const pipeColor = item.state.pipeType === 'item' ? '#2684d9' : '#8b5cf6';
+  const nodeStatus = getNodeStatus(item, items);
   const currencyAmounts = Object.entries(item.state).filter(([key, value]) => key.startsWith('currency_') && Number(value) > 0)
     .map(([key, value]) => ({ id: key.slice('currency_'.length), amount: Math.floor(Number(value)) }));
   if (!currencyAmounts.length && Number(item.state.bitAmount) > 0) currencyAmounts.push({ id: 'bits', amount: Math.floor(Number(item.state.bitAmount)) });
@@ -54,17 +56,18 @@ export default function Inspector() {
   const currencyLabel = (id: string) => id === 'bits' ? 'Bits' : id.charAt(0).toUpperCase() + id.slice(1);
   const energy = Math.max(0, Number(item.state.energy) || 0), capacity = Math.max(0, Number(item.state.capacity) || 0);
   const fill = capacity > 0 ? Math.min(100, energy / capacity * 100) : 0;
-  const connected = items.filter(other => other.itemType === 'pipe' && other.id !== item.id && other.state.pipeType === item.state.pipeType).length;
+  const connected = nodeStatus.connections ?? 0;
   return <aside className="inspector"><div className="inspector-topline"><span className="panel-title">PROPERTIES</span><span className="inspector-count">1 SELECTED</span></div>
     <div className="inspector-object"><span className="object-color" style={{background:'#'+(def?.color ?? 0x8793a4).toString(16).padStart(6,'0')}}/><div><strong>{def?.name}</strong><span>{def?.category ?? 'Object'}</span></div><button className="icon-button" onClick={clear} title="Deselect">×</button></div>
     <div className="inspector-description">{def?.description}</div>
+    <Section title="LIVE STATUS"><div className="node-status-row"><span className={`node-status-indicator ${nodeStatus.tone}`} /><strong className={`node-status-label ${nodeStatus.tone}`}>{nodeStatus.label}</strong></div><p className="node-status-detail">{nodeStatus.detail}</p></Section>
     <Section title="TRANSFORM"><div className="property"><span>Position</span><strong>{item.x}, {item.y}</strong></div><div className="property"><span>Rotation</span><strong>{item.rotation * 90}°</strong></div><button className="wide-action" onClick={rotate}>Rotate 90° <kbd>R</kbd></button></Section>
     {pipe ? <Section title="PIPE CONFIGURATION">
       <label className="setting-field"><span>Transport type</span><select className="pipe-type-select" value={String(item.state.pipeType ?? 'energy')} onChange={event => update({ pipeType: event.target.value })}><option value="energy">Energy</option><option value="item">Items</option></select></label>
       <label className="setting-field"><span>Flow route</span><select className="pipe-type-select" value={String(item.state.pipeRoute ?? 'left-right')} onChange={event => update({ pipeRoute: event.target.value })}>{PIPE_ROUTE_OPTIONS.map(route => <option key={route.value} value={route.value}>{route.label}</option>)}</select></label>
-          <NumberSetting label="Transfer speed" value={Number(item.state.transferRate ?? 10)} suffix="E / SEC" onChange={transferRate => update({ transferRate })} />
+          <NumberSetting label="Transfer speed" value={Number(item.state.transferRate ?? 10)} suffix={item.state.pipeType === 'item' ? 'ITEMS / SEC' : 'E / SEC'} onChange={transferRate => update({ transferRate })} />
       <div className="pipe-type-preview"><span style={{ background: pipeColor }} />{item.state.pipeType === 'item' ? 'ITEM PIPE · BLUE' : 'ENERGY PIPE · PURPLE'}</div>
-      <div className="property"><span>Matching pipe segments</span><strong>{connected}</strong></div><div className="inspector-note">Rotate with R to turn the route. Matching ports connect automatically.</div>
+      <div className="property"><span>Matching pipe segments</span><strong>{connected}</strong></div><div className="inspector-note">Use E to change transport type. Matching ports connect automatically.</div>
     </Section> : null}
     {generator ? <Section title="GENERATOR SETTINGS">
       <NumberSetting label="Generation speed" value={Number(item.state.generationSpeed)} suffix="E / SEC" onChange={generationSpeed => update({ generationSpeed })} />

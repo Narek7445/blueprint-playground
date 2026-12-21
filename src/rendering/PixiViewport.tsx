@@ -6,6 +6,7 @@ import { DESIGN } from '../engine/designSystem';
 import { pipePorts, arePipePortsConnected, pipeRouteSides } from '../engine/pipes';
 import type { Cell, Direction, PlacedItem } from '../engine/types';
 import { useEditorStore } from '../state/editorStore';
+import { getNodeStatus } from '../engine/nodeStatus';
 
 const SIDE_VECTOR: Record<Direction, { x: number; y: number }> = {
   0: { x: 0, y: -1 }, 1: { x: 1, y: 0 }, 2: { x: 0, y: 1 }, 3: { x: -1, y: 0 },
@@ -48,6 +49,10 @@ function drawPipe(graphic: Graphics, item: PlacedItem, allItems: PlacedItem[], s
       graphic.circle(point.x, point.y, 5.2).stroke({ color: itemPipe ? 0x8fcaff : 0xc4a7ff, alpha: 0.55, width: 1.2 });
     }
   }
+  const status = getNodeStatus(item, allItems);
+  const statusColor = status.tone === 'active' ? 0x22a06b : status.tone === 'attention' ? 0xd97706 : 0x98a2b3;
+  graphic.circle(TILE_SIZE - 7, 7, 4).fill({ color: 0xffffff });
+  graphic.circle(TILE_SIZE - 7, 7, 2.7).fill({ color: statusColor });
   graphic.position.set(item.x * TILE_SIZE, item.y * TILE_SIZE);
 }
 export default function PixiViewport() {
@@ -180,6 +185,10 @@ export default function PixiViewport() {
             graphic.circle(TILE_SIZE / 2, TILE_SIZE / 2, DESIGN.switch.radius).fill({ color: palette.indicator });
             graphic.circle(TILE_SIZE / 2, TILE_SIZE / 2, DESIGN.switch.centerRadius).fill({ color: palette.center });
           }
+          const nodeStatus = getNodeStatus(item, state.items);
+          const statusColor = nodeStatus.tone === 'active' ? 0x22a06b : nodeStatus.tone === 'attention' ? 0xd97706 : 0x98a2b3;
+          graphic.circle(TILE_SIZE - 7, 7, 4).fill({ color: 0xffffff });
+          graphic.circle(TILE_SIZE - 7, 7, 2.7).fill({ color: statusColor });
           graphic.position.set(item.x * TILE_SIZE, item.y * TILE_SIZE);
           graphic.rotation = item.rotation * Math.PI / 2; layer.addChild(graphic);
         }
