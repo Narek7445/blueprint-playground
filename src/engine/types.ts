@@ -9,6 +9,7 @@ export interface ItemStatus {
   tone: 'active' | 'idle' | 'attention';
   connections?: number;
 }
+export interface ItemHoverProperty { label: string; value: string; tone?: 'active' | 'idle' | 'attention' }
 export interface ItemBehaviorContext {
   deltaSeconds: number;
   items: PlacedItem[];
@@ -24,5 +25,6 @@ export interface ItemDefinition {
     onRotate?: (item: PlacedItem) => PlacedItem;
     onTick?: (item: PlacedItem, context: ItemBehaviorContext) => boolean;
     getStatus?: (item: PlacedItem, items: PlacedItem[]) => ItemStatus | undefined;
+    getHoverProperties?: (item: PlacedItem, items: PlacedItem[]) => ItemHoverProperty[];
   };
 }

@@ -204,3 +204,24 @@ kbd{padding:2px 4px;border:1px solid #dce4ee;border-radius:4px;background:#fff;c
 
 /* Undo / redo controls */
 .history-actions{display:flex;align-items:center;gap:6px}.history-action{display:flex;align-items:center;gap:6px;font-weight:700}.history-action>span{font-size:17px;line-height:12px}.history-action kbd{font-size:8px}.history-action:disabled{opacity:.38;cursor:not-allowed}.history-action:not(:disabled):hover{border-color:#b8cce2;background:#edf4fc;color:#245b91}@media(max-width:620px){.history-action kbd{display:none}.history-action{padding:7px 8px}.history-action>span{display:none}}
+
+/* Lightweight live node hover cards. The card never captures pointer input. */
+.node-hover-card{position:absolute;z-index:7;min-width:190px;max-width:240px;transform:translate(-50%,-100%);pointer-events:none;padding:10px 11px 8px;border:1px solid #e2e8f0;border-top:2px solid var(--hover-accent);border-radius:8px;background:#fff;box-shadow:0 8px 24px rgba(31,48,69,.16);color:#26364c;animation:node-hover-in .12s ease-out both}
+.node-hover-heading{display:flex;align-items:center;gap:8px;min-height:31px;padding-bottom:8px}
+.node-hover-icon{width:28px;height:28px;flex:none;display:grid;place-items:center;border:1px solid color-mix(in srgb,var(--hover-accent) 28%,#e2e8f0);border-radius:7px;background:color-mix(in srgb,var(--hover-accent) 9%,white);color:var(--hover-accent)}
+.node-hover-icon svg{width:19px;height:19px;display:block}
+.node-hover-title{display:flex;min-width:0;flex:1;flex-direction:column;gap:2px}
+.node-hover-title strong{overflow:hidden;color:#26364c;font-size:10px;font-weight:800;text-overflow:ellipsis;white-space:nowrap}
+.node-hover-title small{color:#8a96a6;font:7px 'DM Mono',monospace;letter-spacing:.65px;text-transform:uppercase}
+.node-hover-status{display:flex;align-items:center;gap:4px;max-width:92px;color:#718096;font:7px 'DM Mono',monospace;letter-spacing:.25px;white-space:nowrap}
+.node-hover-status i{width:6px;height:6px;flex:none;border-radius:50%;background:#98a2b3}
+.node-hover-status.active{color:#18794e}.node-hover-status.active i{background:#22a06b}
+.node-hover-status.attention{color:#a65a12}.node-hover-status.attention i{background:#d97706}
+.node-hover-properties{display:flex;flex-direction:column;border-top:1px solid #edf0f4}
+.node-hover-property{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:25px;border-bottom:1px solid #f1f3f6}
+.node-hover-property:last-child{border-bottom:0}
+.node-hover-property span{color:#7d899a;font-size:8px;font-weight:600}
+.node-hover-property strong{color:var(--hover-accent);font:700 8px 'DM Mono',monospace;text-align:right}
+.node-hover-property strong.active{color:#18794e}.node-hover-property strong.attention{color:#a65a12}
+@keyframes node-hover-in{from{opacity:0;transform:translate(-50%,calc(-100% + 3px))}to{opacity:1;transform:translate(-50%,-100%)}}
+@media(prefers-reduced-motion:reduce){.node-hover-card{animation:none}}

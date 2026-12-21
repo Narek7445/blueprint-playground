@@ -11,6 +11,8 @@ import Toolbar from './Toolbar';
 import Inspector from './Inspector';
 import { formatNumber } from '../engine/formatNumber';
 import CurrencyIcon from './CurrencyIcon';
+import NodeHoverCard from './NodeHoverCard';
+import { getAt, getCachedSpatialIndex } from '../engine/spatialIndex';
 
 export default function App() {
   const camera = useEditorStore(s => s.camera);
@@ -37,6 +39,7 @@ export default function App() {
   const marqueeRef = useRef<{ x: number; y: number; worldX: number; worldY: number } | null>(null);
   const [marquee, setMarquee] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
   const [contextOpen, setContextOpen] = useState(false);
+  const [hoveredNode, setHoveredNode] = useState<{ id: string; x: number; y: number } | null>(null);
   const getCell = useCallback((cx: number, cy: number) => {
     const r = hostRef.current?.getBoundingClientRect();
     if (!r) return { x: 0, y: 0 };
@@ -106,7 +109,7 @@ export default function App() {
       e.currentTarget.setPointerCapture(e.pointerId);
       return;
     }
-    if (activeTool === 'select') { setContextOpen(false); toggleSelectionAt(c.x, c.y); return; }
+    if (activeTool === 'select') { setHoveredNode(null); setContextOpen(false); toggleSelectionAt(c.x, c.y); return; }
     if (activeItemId === 'pipe') {
       pipePath.current = [{ x: c.x, y: c.y }];
       setPipePreview(pipePath.current);
@@ -124,7 +127,14 @@ export default function App() {
     }
     if (drag.current) { const d = drag.current; setCamera({ x: d.cx + e.clientX - d.x, y: d.cy + e.clientY - d.y }); return; }
     const path = pipePath.current;
-    if (!path) return;
+    if (!path) {
+      if (activeTool === 'select' && !contextOpen) {
+        const cell = getCell(e.clientX, e.clientY);
+        const found = getAt(getCachedSpatialIndex(useEditorStore.getState().items), cell.x, cell.y);
+        setHoveredNode(current => current?.id === found?.id ? current : found ? { id: found.id, x: found.x, y: found.y } : null);
+      } else setHoveredNode(null);
+      return;
+    }
     const target = getCell(e.clientX, e.clientY);
     let current = path[path.length - 1];
     const visited = new Set(path.map(cell => `${cell.x},${cell.y}`));
@@ -178,9 +188,9 @@ export default function App() {
     <header className="topbar"><div className="brand-mark">BP</div><div className="brand-copy"><strong>Blueprint Playground</strong><span>LOGIC SANDBOX</span></div><div className="topbar-spacer" /><div className="currency-balances" aria-label="Currency balances">{Object.entries(currencyBalances).filter(([, amount]) => amount > 0 || true).map(([currency, amount]) => <div className="currency-chip" title={currency} key={currency}>{currency === 'bits' ? <CurrencyIcon className="currency-icon" /> : <span className="currency-code">{currency.slice(0, 3).toUpperCase()}</span>}<strong>{formatNumber(Math.floor(amount))}</strong></div>)}</div><div className="status-chip"><span />{formatNumber(itemsCount)} OBJECTS</div><div className="history-actions" aria-label="Edit history"><button className="top-action history-action" onClick={undo} disabled={!canUndo} title="Undo (Ctrl+Z)" aria-label="Undo"><span aria-hidden="true">↶</span> Undo <kbd>Ctrl Z</kbd></button><button className="top-action history-action" onClick={redo} disabled={!canRedo} title="Redo (Ctrl+Y or Ctrl+Shift+Z)" aria-label="Redo"><span aria-hidden="true">↷</span> Redo <kbd>Ctrl Y</kbd></button></div><button className="top-action" onClick={() => setCamera({ x: 0, y: 0, zoom: 1 })}>Reset view</button></header>
     <div className="workspace"><section className="canvas-area">
       <div className="canvas-toolbar"><span>{activeTool === 'place' ? activeItemId === 'pipe' ? 'PIPE · HOLD + DRAG TO DRAW' : 'PLACE · ' + activeName : 'SELECT · SHIFT + DRAG TO MULTI-SELECT'}</span><span>{Math.round(camera.zoom * 100)}% ZOOM</span></div>
-      <div className="canvas-interaction" ref={hostRef} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={finishPipePath} onPointerCancel={() => { pipePath.current = null; setPipePreview([]); drag.current = null; marqueeRef.current = null; setMarquee(null); }} onDoubleClick={onNodeDoubleClick} onWheel={onWheel}
-        onContextMenu={e => { e.preventDefault(); const c = getCell(e.clientX, e.clientY); selectAt(c.x, c.y); }}>
-        <PixiViewport />{marquee ? <div className="selection-marquee" style={marquee} /> : null}<div className="canvas-crosshair" />
+      <div className="canvas-interaction" ref={hostRef} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={finishPipePath} onPointerLeave={() => setHoveredNode(null)} onPointerCancel={() => { setHoveredNode(null); pipePath.current = null; setPipePreview([]); drag.current = null; marqueeRef.current = null; setMarquee(null); }} onDoubleClick={onNodeDoubleClick} onWheel={onWheel}
+        onContextMenu={e => { e.preventDefault(); setHoveredNode(null); const c = getCell(e.clientX, e.clientY); selectAt(c.x, c.y); }}>
+        <PixiViewport />{hoveredNode && activeTool === 'select' && !contextOpen ? <NodeHoverCard itemId={hoveredNode.id} left={hostRef.current ? hostRef.current.clientWidth / 2 + camera.x + (hoveredNode.x * TILE_SIZE + TILE_SIZE / 2) * camera.zoom : 0} top={hostRef.current ? hostRef.current.clientHeight / 2 + camera.y + hoveredNode.y * TILE_SIZE * camera.zoom - 10 : 0} /> : null}{marquee ? <div className="selection-marquee" style={marquee} /> : null}<div className="canvas-crosshair" />
       </div>
       <div className="canvas-footer"><span>SCROLL TO ZOOM</span><span>SPACE + DRAG TO PAN</span><span>SHIFT + DRAG SELECT</span><span>E PIPE TYPE</span><span>DEL DELETE</span></div>
       <Toolbar />

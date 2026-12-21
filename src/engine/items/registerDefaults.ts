@@ -1,8 +1,13 @@
 import { registerItem } from '../registry';
+import { formatNumber } from '../formatNumber';
+import { getCurrencyTotal } from '../currency';
+import { PIPE_ROUTE_OPTIONS } from '../pipes';
+
+const amount = (value: unknown) => formatNumber(Math.max(0, Number(value) || 0));
 
 registerItem({
   id: 'switch', name: 'Switch', description: 'A manually controlled signal source.', category: 'Logic',
-  color: 0xe7a936, visual: { surface: 0xfff6e4, border: 0xd49a2e, accent: 0xe7a936 }, footprint: { width: 1, height: 1 }, defaults: { enabled: true, value: 1 },
+  color: 0xe7a936, behavior: { getHoverProperties: item => [{ label: 'Signal', value: item.state.enabled === true ? '1 · ON' : '0 · OFF', tone: item.state.enabled === true ? 'active' : 'idle' }] }, visual: { surface: 0xfff6e4, border: 0xd49a2e, accent: 0xe7a936 }, footprint: { width: 1, height: 1 }, defaults: { enabled: true, value: 1 },
 });
 registerItem({
   id: 'energy-generator', name: 'Energy Generator',
@@ -10,6 +15,10 @@ registerItem({
   color: 0x16a36a, visual: { surface: 0xe1f6eb, border: 0x15945d, accent: 0x16a36a }, footprint: { width: 1, height: 1 },
   defaults: { generationSpeed: 30, capacity: 300, energy: 0 },
   behavior: {
+    getHoverProperties: item => [
+      { label: 'Generation', value: `${amount(item.state.generationSpeed ?? 30)} E / sec` },
+      { label: 'Stored energy', value: `${amount(item.state.energy)} / ${amount(item.state.capacity)} E` },
+    ],
     onTick: (item, { deltaSeconds }) => {
       const speed = Math.max(0, Number(item.state.generationSpeed ?? 30) || 0);
       const capacity = Math.max(0, Number(item.state.capacity) || 0);
@@ -25,6 +34,11 @@ registerItem({
   description: 'A directional transport segment. Adjacent matching ports connect automatically.',
   category: 'Transport', color: 0x8b5cf6, visual: { surface: 0xf0eaff, border: 0x8b5cf6, accent: 0x8b5cf6 }, footprint: { width: 1, height: 1 },
   defaults: { pipeType: 'energy', pipeRoute: 'left-right', transferRate: 10 },
+  behavior: { getHoverProperties: item => [
+    { label: 'Transport', value: item.state.pipeType === 'item' ? 'Items' : 'Energy' },
+    { label: 'Route', value: PIPE_ROUTE_OPTIONS.find(route => route.value === item.state.pipeRoute)?.label ?? String(item.state.pipeRoute ?? 'left-right') },
+    { label: 'Transfer rate', value: `${amount(item.state.transferRate ?? 10)} ${item.state.pipeType === 'item' ? 'items' : 'E'} / sec` },
+  ] },
 });
 
 registerItem({
@@ -32,12 +46,21 @@ registerItem({
   description: 'Stores energy from connected energy networks and supplies stored energy to connected consumers.',
   category: 'Power', color: 0x0e9f9a, visual: { surface: 0xe1f7f5, border: 0x0e9f9a, accent: 0x0e9f9a }, footprint: { width: 1, height: 1 },
   defaults: { capacity: 200, energy: 0, transferRate: 10 },
+  behavior: { getHoverProperties: item => [
+    { label: 'Stored energy', value: `${amount(item.state.energy)} / ${amount(item.state.capacity)} E` },
+    { label: 'Transfer rate', value: `${amount(item.state.transferRate ?? 10)} E / sec` },
+  ] },
 });
 
 registerItem({
   id: 'bit-generator', name: 'Bit Generator',
   description: 'Generates 1 currency unit per second by consuming 30 energy per second while next to an enabled switch and an energy source.',
   category: 'Production', color: 0xd69a32, visual: { surface: 0xfff4dc, border: 0xc58a25, accent: 0xd69a32 }, footprint: { width: 1, height: 1 }, defaults: { bitCapacity: 25, bitBuffer: 0 },
+  behavior: { getHoverProperties: item => [
+    { label: 'Production', value: '1 bit / sec' },
+    { label: 'Energy cost', value: '30 E / sec' },
+    { label: 'Internal buffer', value: `${amount(item.state.bitBuffer)} / ${amount(item.state.bitCapacity ?? 25)} bits` },
+  ] },
 });
 
 registerItem({
@@ -45,10 +68,16 @@ registerItem({
   description: 'Stores currency delivered through connected item pipes.',
   category: 'Storage', color: 0x3287c9, visual: { surface: 0xe7f3ff, border: 0x3287c9, accent: 0x3287c9 }, footprint: { width: 1, height: 1 },
   defaults: { capacity: 1000, currency_bits: 0 },
+  behavior: { getHoverProperties: item => [
+    { label: 'Stored', value: `${amount(getCurrencyTotal(item.state))} / ${amount(item.state.capacity ?? 1000)} units` },
+  ] },
 });
 registerItem({
   id: 'collector', name: 'Collector',
   description: 'Collects currencies delivered through item pipes. Withdraw them into your balance from its interface.',
   category: 'Economy', color: 0xe05252, visual: { surface: 0xffeeee, border: 0xe05252, accent: 0xe05252 }, footprint: { width: 1, height: 1 },
   defaults: { currency_bits: 0 },
+  behavior: { getHoverProperties: item => [
+    { label: 'Available', value: `${amount(getCurrencyTotal(item.state))} units`, tone: getCurrencyTotal(item.state) > 0 ? 'active' : 'idle' },
+  ] },
 });
