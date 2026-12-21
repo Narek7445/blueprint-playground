@@ -54,7 +54,7 @@ export default function PixiViewport() {
       draw();
       unsubscribe = useEditorStore.subscribe(draw);
     })();
-    return () => { disposed = true; unsubscribe?.(); if (app) app.destroy(true, { children: true }); host.replaceChildren(); };
+    return () => { disposed = true; unsubscribe?.(); if (app) app.destroy({ removeView: true }, { children: true }); host.replaceChildren(); };
   }, []);
   return <div className="pixi-host" ref={hostRef} aria-label="Blueprint Playground canvas" />;
 }
