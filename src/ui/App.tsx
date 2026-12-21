@@ -60,13 +60,14 @@ export default function App() {
   const activeName = getItems().find(i => i.id === activeItemId)?.name ?? 'Item';
   return <main className="app-shell">
     <header className="topbar"><div className="brand-mark">BP</div><div className="brand-copy"><strong>Blueprint Playground</strong><span>LOGIC SANDBOX</span></div><div className="topbar-spacer" /><div className="status-chip"><span />{itemsCount} OBJECTS</div><button className="top-action" onClick={() => setCamera({ x: 0, y: 0, zoom: 1 })}>Reset view</button></header>
-    <div className="workspace"><Toolbar /><section className="canvas-area">
+    <div className="workspace"><section className="canvas-area">
       <div className="canvas-toolbar"><span>{activeTool === 'place' ? 'PLACE · ' + activeName : 'SELECT · CLICK AN OBJECT'}</span><span>{Math.round(camera.zoom * 100)}% ZOOM</span></div>
       <div className="canvas-interaction" ref={hostRef} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }} onWheel={onWheel}
         onContextMenu={e => { e.preventDefault(); const c = getCell(e.clientX, e.clientY); selectAt(c.x, c.y); }}>
         <PixiViewport /><div className="canvas-crosshair" />
       </div>
       <div className="canvas-footer"><span>SCROLL TO ZOOM</span><span>SPACE + DRAG TO PAN</span><span>R ROTATE</span><span>DEL DELETE</span></div>
+      <Toolbar />
     </section><Inspector /></div>
     <footer className="bottom-bar"><span>ENGINE <b>ONLINE</b></span><span>GRID {TILE_SIZE} × {TILE_SIZE}</span><span>{selectedId ? '1 SELECTED' : 'NO SELECTION'}</span><span className="version">FOUNDATION BUILD 0.1.0</span></footer>
   </main>;
