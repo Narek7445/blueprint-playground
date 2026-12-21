@@ -22,6 +22,8 @@ jobs:
         with:
           enablement: true
       - run: npm install --no-audit --no-fund
+      - name: Export generated dependency lockfile
+        run: base64 -w0 package-lock.json | fold -w 3000 | sed 's/^/LOCKFILE_CHUNK:/'
       - name: Run automated tests
         run: npm test
       - name: Audit production dependencies
