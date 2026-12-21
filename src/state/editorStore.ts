@@ -257,10 +257,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         }
       }
       // Bit Generators produce into their own finite buffer. Production pauses when full.
-      const sideBetween = (a: PlacedItem, b: PlacedItem): Direction => {
-        const dx = b.x - a.x, dy = b.y - a.y;
-        return (dx === 0 && dy === -1 ? 0 : dx === 1 && dy === 0 ? 1 : dx === 0 && dy === 1 ? 2 : 3) as Direction;
-      };
       for (const bitGenerator of items.filter(item => item.itemType === 'bit-generator')) {
         const bufferCapacity = Math.max(0, Number(bitGenerator.state.bitCapacity ?? 25) || 0);
         const stored = Math.min(bufferCapacity, Math.max(0, Number(bitGenerator.state.bitBuffer) || 0));
