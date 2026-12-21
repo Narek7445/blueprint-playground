@@ -53,6 +53,22 @@ describe('pipe topology', () => {
     const plan = buildPipePlacementPlan([{ x: 0, y: 0 }], [itemSource, energyPipe]);
     expect(plan[0].pipeType).toBe('item');
   });
+
+  it('applies source-based type detection to every segment of a drawn stroke', () => {
+    const itemSource = node('item-source', 'bit-generator', -1, 0);
+    const itemStroke = buildPipePlacementPlan(
+      [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 }, { x: 2, y: 1 }],
+      [itemSource],
+    );
+    expect(itemStroke.map(segment => segment.pipeType)).toEqual(['item', 'item', 'item', 'item']);
+
+    const energySource = node('energy-source', 'energy-generator', -1, 3);
+    const energyStroke = buildPipePlacementPlan(
+      [{ x: 0, y: 3 }, { x: 1, y: 3 }, { x: 2, y: 3 }, { x: 2, y: 4 }],
+      [energySource],
+    );
+    expect(energyStroke.map(segment => segment.pipeType)).toEqual(['energy', 'energy', 'energy', 'energy']);
+  });
   it('does not route through a pipe with a different transport type', () => {
     const source = node('source', 'bit-generator', -1, 0);
     const pipe = node('pipe', 'pipe', 0, 0);

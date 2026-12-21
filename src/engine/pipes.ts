@@ -166,6 +166,17 @@ export function buildPipePlacementPlan(cells: Cell[], existingItems: PlacedItem[
     if (b.y > a.y) return 2;
     return 0;
   };
+  // Detect the transport type once at the beginning of a drawn stroke, then
+  // keep it consistent across every segment, including turns.
+  const firstNext = path[1];
+  const firstFrom = firstNext ? ((directionBetween(path[0], firstNext) + 2) % 4) as Direction : 3;
+  const firstAnchor: PlacedItem = { id: 'pipe-preview-anchor', itemType: 'pipe', x: path[0].x, y: path[0].y, rotation: 0, state: {} };
+  const firstSource = getNeighbor(firstAnchor, firstFrom, index);
+  const detectedPathType = firstSource?.itemType === 'energy-generator' || firstSource?.itemType === 'battery'
+    ? 'energy'
+    : firstSource?.itemType === 'bit-generator' || firstSource?.itemType === 'storage' || firstSource?.itemType === 'collector'
+      ? 'item'
+      : undefined;
   return path.map((cell, position) => {
     const previous = path[position - 1];
     const next = path[position + 1];
@@ -184,7 +195,7 @@ export function buildPipePlacementPlan(cells: Cell[], existingItems: PlacedItem[
       : fromNeighbor?.itemType === 'bit-generator' || fromNeighbor?.itemType === 'storage' || fromNeighbor?.itemType === 'collector'
         ? 'item'
         : undefined;
-    const pipeType = String(sourceType ?? adjacentPipes.find(Boolean)?.state.pipeType ?? defaultPipeType);
+    const pipeType = String(detectedPathType ?? sourceType ?? adjacentPipes.find(Boolean)?.state.pipeType ?? defaultPipeType);
     const ports = new Set<Direction>([from, to]);
     for (const side of [0, 1, 2, 3] as Direction[]) {
       if (ports.has(side)) continue;
