@@ -273,8 +273,13 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         if (!entries.length && Number(item.state.bitAmount) > 0) entries.push(['bits', Number(item.state.bitAmount)]);
         return entries;
       };
+      const itemPipeBudgets = new Map(items
+        .filter(item => item.itemType === 'pipe' && item.state.pipeType === 'item')
+        .map(pipe => [pipe.id, Math.max(0, Number(pipe.state.transferRate ?? 10) || 0) * deltaSeconds]));
       const sources = items.filter(item => item.itemType === 'bit-generator' || item.itemType === 'storage');
       for (const source of sources) {
+        const routes = findPipeRoutes(source, items, 'item', spatialIndex);
+        if (!routes.length) continue;
         const sourceCurrencies = source.itemType === 'bit-generator'
           ? [['bits', Math.max(0, Number(source.state.bitBuffer) || 0)] as const]
           : currencyEntries(source);
@@ -283,16 +288,17 @@ export const useEditorStore = create<EditorState>((set, get) => ({
             ? Math.max(0, Number(source.state.bitBuffer) || 0)
             : Math.max(0, Number(source.state[`currency_${currency}`] ?? (currency === 'bits' ? source.state.bitAmount : 0)) || 0);
           if (available <= 0) continue;
-          const routes = findPipeRoutes(source, items, 'item', spatialIndex);
           for (const route of routes) {
             if (available <= 0) break;
             const target = route.target;
-            const throughput = Math.min(...route.segments.map(pipe => Math.max(0, Number(pipe.state.transferRate ?? 10) || 0))) * deltaSeconds;
+            // A pipe's throughput is shared by every branch and currency using it this tick.
+            const throughput = Math.min(...route.segments.map(pipe => itemPipeBudgets.get(pipe.id) ?? 0));
             const targetKey = `currency_${currency}`;
             const storedTotal = currencyEntries(target).reduce((sum, [, amount]) => sum + amount, 0);
             const capacity = target.itemType === 'storage' ? Math.max(0, Number(target.state.capacity ?? 1000) || 0) : Number.POSITIVE_INFINITY;
             const moved = Math.min(available, throughput, Math.max(0, capacity - storedTotal));
             if (moved <= 0) continue;
+            for (const segment of route.segments) itemPipeBudgets.set(segment.id, Math.max(0, (itemPipeBudgets.get(segment.id) ?? 0) - moved));
             markFlow(route.segments);
             if (source.itemType === 'bit-generator') source.state.bitBuffer = Math.max(0, Number(source.state.bitBuffer) - moved);
             else source.state[targetKey] = Math.max(0, Number(source.state[targetKey] ?? source.state.bitAmount ?? 0) - moved);
