@@ -26,10 +26,11 @@ describe('simulation integration', () => {
 
 
   it('produces when receiving a positive signal through a signal pipe without an adjacent switch', () => {
-    const generator = make('bit-generator', 'bit-generator', 0, 0, { bitCapacity: 25, bitBuffer: 0 });
-    const signalPipe = make('signal-pipe', 'pipe', 1, 0, { pipeType: 'signal', pipeRoute: 'left-right', signalLevel: 2 });
-    const energySource = make('energy-source', 'energy-generator', 0, 1, { generationSpeed: 0, capacity: 100, energy: 30 });
-    useEditorStore.setState({ items: [generator, signalPipe, energySource] });
+    const signalBlock = make('signal-block', 'signal-block', -1, 0, { signalLevel: 3 });
+    const signalPipe = make('signal-pipe', 'pipe', 0, 0, { pipeType: 'signal', pipeRoute: 'left-right', signalLevel: 0 });
+    const generator = make('bit-generator', 'bit-generator', 1, 0, { bitCapacity: 25, bitBuffer: 0 });
+    const energySource = make('energy-source', 'energy-generator', 1, 1, { generationSpeed: 0, capacity: 100, energy: 30 });
+    useEditorStore.setState({ items: [signalBlock, signalPipe, generator, energySource] });
     useEditorStore.getState().advanceEnergy(1);
     const result = useEditorStore.getState().items;
     expect(result.find(item => item.id === 'bit-generator')?.state.bitBuffer).toBe(1);
