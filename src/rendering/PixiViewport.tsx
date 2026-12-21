@@ -10,7 +10,7 @@ import { useEditorStore } from '../state/editorStore';
 const SIDE_VECTOR: Record<Direction, { x: number; y: number }> = {
   0: { x: 0, y: -1 }, 1: { x: 1, y: 0 }, 2: { x: 0, y: 1 }, 3: { x: -1, y: 0 },
 };
-function drawPipe(graphic: Graphics, item: PlacedItem, allItems: PlacedItem[], selected: boolean) {
+function drawPipe(graphic: Graphics, item: PlacedItem, allItems: PlacedItem[], selected: boolean, phase = 0, flowing = false) {
   const itemPipe = item.state.pipeType === 'item';
   const color = itemPipe ? 0x2684d9 : 0x8b5cf6, pale = itemPipe ? 0xe6f2ff : 0xf0eaff;
   const center = TILE_SIZE / 2, edge = 2, ports = pipePorts(item);
@@ -32,13 +32,29 @@ function drawPipe(graphic: Graphics, item: PlacedItem, allItems: PlacedItem[], s
   } else {
     graphic.circle(center, center, 5).fill({ color: 0xffffff }).stroke({ color, width: 2 });
   }
+  if (flowing && item.state.pipeType === 'energy' && sides) {
+    const from = SIDE_VECTOR[sides.from], to = SIDE_VECTOR[sides.to];
+    const pointAt = (t: number) => {
+      if (t < 0.5) {
+        const k = t * 2;
+        return { x: center + from.x * (center - edge) * (1 - k), y: center + from.y * (center - edge) * (1 - k) };
+      }
+      const k = (t - 0.5) * 2;
+      return { x: center + to.x * (center - edge) * k, y: center + to.y * (center - edge) * k };
+    };
+    for (let index = 0; index < 3; index++) {
+      const point = pointAt((phase + index / 3) % 1);
+      graphic.circle(point.x, point.y, 3.2).fill({ color: 0xffffff, alpha: 0.95 });
+      graphic.circle(point.x, point.y, 5.2).stroke({ color: 0xc4a7ff, alpha: 0.45, width: 1.2 });
+    }
+  }
   graphic.position.set(item.x * TILE_SIZE, item.y * TILE_SIZE);
 }
 export default function PixiViewport() {
   const hostRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const host = hostRef.current; if (!host) return;
-    let disposed = false, app: Application | undefined, unsubscribe: (() => void) | undefined;
+    let disposed = false, app: Application | undefined, unsubscribe: (() => void) | undefined, animationPhase = 0;
     void (async () => {
       const instance = new Application(); app = instance;
       await instance.init({ background: '#f7f9fc', antialias: true, resolution: Math.min(window.devicePixelRatio || 1, 2), autoDensity: true, resizeTo: host });
@@ -56,11 +72,40 @@ export default function PixiViewport() {
         world.position.set(host.clientWidth / 2 + state.camera.x, host.clientHeight / 2 + state.camera.y);
         world.scale.set(state.camera.zoom);
         layer.removeChildren().forEach(child => child.destroy());
+        const flowingPipeIds = new Set<string>();
+        const energyPipes = state.items.filter(item => item.itemType === 'pipe' && item.state.pipeType === 'energy');
+        const visitedPipes = new Set<string>();
+        for (const firstPipe of energyPipes) {
+          if (visitedPipes.has(firstPipe.id)) continue;
+          const queue = [firstPipe], network: PlacedItem[] = [];
+          visitedPipes.add(firstPipe.id);
+          while (queue.length) {
+            const current = queue.shift()!;
+            network.push(current);
+            for (const candidate of energyPipes) {
+              if (visitedPipes.has(candidate.id)) continue;
+              if (pipePorts(current).some(side => arePipePortsConnected(current, side, candidate, ((side + 2) % 4) as Direction))) {
+                visitedPipes.add(candidate.id);
+                queue.push(candidate);
+              }
+            }
+          }
+          const hasPower = state.items.some(device => {
+            if (device.itemType !== 'energy-generator' && device.itemType !== 'battery') return false;
+            if (Math.max(0, Number(device.state.energy) || 0) <= 0) return false;
+            return network.some(pipe => {
+              const dx = device.x - pipe.x, dy = device.y - pipe.y;
+              const side = dx === 0 && dy === -1 ? 0 : dx === 1 && dy === 0 ? 1 : dx === 0 && dy === 1 ? 2 : dx === -1 && dy === 0 ? 3 : -1;
+              return side >= 0 && pipePorts(pipe).includes(side as Direction);
+            });
+          });
+          if (hasPower) network.forEach(pipe => flowingPipeIds.add(pipe.id));
+        }
         for (const item of state.items) {
           const def = getItems().find(entry => entry.id === item.itemType); if (!def) continue;
           const graphic = new Graphics(), selected = state.selectedIds.includes(item.id) || state.selectedId === item.id;
           if (item.itemType === 'pipe') {
-            drawPipe(graphic, item, state.items, selected); layer.addChild(graphic); continue;
+            drawPipe(graphic, item, state.items, selected, animationPhase, flowingPipeIds.has(item.id)); layer.addChild(graphic); continue;
           }
           if (item.itemType === 'battery') {
             const capacity = Math.max(0, Number(item.state.capacity) || 0), energy = Math.max(0, Number(item.state.energy) || 0);
@@ -129,6 +174,10 @@ export default function PixiViewport() {
         }
       };
       draw(); unsubscribe = useEditorStore.subscribe(draw);
+      instance.ticker.add(() => {
+        animationPhase = (animationPhase + 0.012) % 1;
+        draw();
+      });
     })();
     return () => { disposed = true; unsubscribe?.(); if (app) app.destroy({ removeView: true }, { children: true }); host.replaceChildren(); };
   }, []);
