@@ -146,3 +146,15 @@ kbd{padding:2px 4px;border:1px solid #dce4ee;border-radius:4px;background:#fff;c
 .empty-inspector-icon svg{width:25px;height:25px;display:block}
 @media(max-width:760px){.inspector{width:270px;right:10px;top:44px;bottom:10px;max-height:calc(100% - 54px)}}
 @media(max-width:520px){.inspector{display:block;position:absolute;z-index:8;right:8px;top:48px;bottom:8px;width:min(286px,calc(100% - 16px));max-height:calc(100% - 56px);box-shadow:0 10px 30px rgba(36,54,76,.18)}}
+
+
+/* Centered node context dialog, sharing the inventory modal's visual language. */
+.context-overlay{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:24px;background:rgba(31,43,59,.28);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);animation:inventory-backdrop-in .18s ease both}
+.context-dialog{width:min(430px,100%);max-height:min(720px,calc(100dvh - 48px));overflow:hidden;border:1px solid rgba(255,255,255,.96);border-radius:12px;background:#fff;box-shadow:0 24px 80px rgba(27,43,63,.24);animation:inventory-dialog-in .22s cubic-bezier(.2,.75,.25,1) both}
+.context-dialog .inspector{position:static;width:100%;max-height:min(720px,calc(100dvh - 48px));overflow-y:auto;padding:0 18px 18px;border:0;border-radius:12px;box-shadow:none;background:#fff;backdrop-filter:none}
+.context-dialog .inspector-topline{position:sticky;top:0;display:flex;gap:10px;background:#fff}
+.context-close{width:28px;height:28px;flex:none;border:1px solid #e2e8f0;border-radius:7px;background:#fff;color:#8290a2;font-size:19px;line-height:1}
+.context-close:hover{background:#f3f6fa;color:#26364c}
+.context-dialog .inspector-actions{position:static;margin:10px 0 0;padding:12px 0 0;background:#fff}
+@media(max-width:600px){.context-overlay{padding:10px}.context-dialog{max-height:calc(100dvh - 20px);border-radius:10px}.context-dialog .inspector{max-height:calc(100dvh - 20px);padding:0 14px 14px}}
+@media(prefers-reduced-motion:reduce){.context-overlay,.context-dialog{animation:none}}

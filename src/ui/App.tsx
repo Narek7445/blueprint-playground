@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { PointerEvent, WheelEvent } from 'react';
+import { createPortal } from 'react-dom';
+import type { MouseEvent, PointerEvent, WheelEvent } from 'react';
 import { getItems } from '../engine/registry';
 import '../engine/items/registerDefaults';
 import { TILE_SIZE, worldToCell } from '../engine/geometry';
@@ -31,6 +32,7 @@ export default function App() {
   const drag = useRef<{ x: number; y: number; cx: number; cy: number } | null>(null);
   const marqueeRef = useRef<{ x: number; y: number; worldX: number; worldY: number } | null>(null);
   const [marquee, setMarquee] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
+  const [contextOpen, setContextOpen] = useState(false);
   const getCell = useCallback((cx: number, cy: number) => {
     const r = hostRef.current?.getBoundingClientRect();
     if (!r) return { x: 0, y: 0 };
@@ -79,7 +81,7 @@ export default function App() {
       e.currentTarget.setPointerCapture(e.pointerId);
       return;
     }
-    if (activeTool === 'select') { toggleSelectionAt(c.x, c.y); return; }
+    if (activeTool === 'select') { setContextOpen(false); toggleSelectionAt(c.x, c.y); return; }
     if (activeItemId === 'pipe') {
       pipePath.current = [{ x: c.x, y: c.y }];
       setPipePreview(pipePath.current);
@@ -121,6 +123,20 @@ export default function App() {
     setPipePreview([]);
     drag.current = null;
   };
+  const onNodeDoubleClick = (e: MouseEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    const cell = getCell(e.clientX, e.clientY);
+    const found = [...useEditorStore.getState().items].reverse().find(item => item.x === cell.x && item.y === cell.y);
+    if (!found) return;
+    selectAt(cell.x, cell.y);
+    setContextOpen(true);
+  };
+  useEffect(() => {
+    if (!contextOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') setContextOpen(false); };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [contextOpen]);
   const onWheel = (e: WheelEvent<HTMLDivElement>) => {
     e.preventDefault();
     const r = hostRef.current?.getBoundingClientRect(); if (!r) return;
@@ -134,13 +150,14 @@ export default function App() {
     <header className="topbar"><div className="brand-mark">BP</div><div className="brand-copy"><strong>Blueprint Playground</strong><span>LOGIC SANDBOX</span></div><div className="topbar-spacer" /><div className="currency-balances" aria-label="Currency balances">{Object.entries(currencyBalances).filter(([, amount]) => amount > 0 || true).map(([currency, amount]) => <div className="currency-chip" title={currency} key={currency}>{currency === 'bits' ? <CurrencyIcon className="currency-icon" /> : <span className="currency-code">{currency.slice(0, 3).toUpperCase()}</span>}<strong>{formatNumber(Math.floor(amount))}</strong></div>)}</div><div className="status-chip"><span />{formatNumber(itemsCount)} OBJECTS</div><button className="top-action" onClick={() => setCamera({ x: 0, y: 0, zoom: 1 })}>Reset view</button></header>
     <div className="workspace"><section className="canvas-area">
       <div className="canvas-toolbar"><span>{activeTool === 'place' ? activeItemId === 'pipe' ? 'PIPE · HOLD + DRAG TO DRAW' : 'PLACE · ' + activeName : 'SELECT · SHIFT + DRAG TO MULTI-SELECT'}</span><span>{Math.round(camera.zoom * 100)}% ZOOM</span></div>
-      <div className="canvas-interaction" ref={hostRef} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={finishPipePath} onPointerCancel={() => { pipePath.current = null; setPipePreview([]); drag.current = null; marqueeRef.current = null; setMarquee(null); }} onWheel={onWheel}
+      <div className="canvas-interaction" ref={hostRef} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={finishPipePath} onPointerCancel={() => { pipePath.current = null; setPipePreview([]); drag.current = null; marqueeRef.current = null; setMarquee(null); }} onDoubleClick={onNodeDoubleClick} onWheel={onWheel}
         onContextMenu={e => { e.preventDefault(); const c = getCell(e.clientX, e.clientY); selectAt(c.x, c.y); }}>
         <PixiViewport />{marquee ? <div className="selection-marquee" style={marquee} /> : null}<div className="canvas-crosshair" />
       </div>
       <div className="canvas-footer"><span>SCROLL TO ZOOM</span><span>SPACE + DRAG TO PAN</span><span>SHIFT + DRAG SELECT</span><span>E PIPE TYPE</span><span>DEL DELETE</span></div>
-      <Toolbar /><Inspector />
+      <Toolbar />
     </section></div>
+    {contextOpen && createPortal(<div className="context-overlay" role="presentation" onPointerDown={event => { if (event.target === event.currentTarget) setContextOpen(false); }}><div className="context-dialog" role="dialog" aria-modal="true" aria-label="Node context"><Inspector onClose={() => setContextOpen(false)} /></div></div>, document.body)}
     <footer className="bottom-bar"><span>ENGINE <b>ONLINE</b></span><span>GRID {TILE_SIZE} × {TILE_SIZE}</span><span>{selectedCount ? selectedCount + ' SELECTED' : 'NO SELECTION'}</span><span className="version">FOUNDATION BUILD 0.3.0</span></footer>
   </main>;
 }

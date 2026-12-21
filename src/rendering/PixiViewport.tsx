@@ -77,55 +77,7 @@ export default function PixiViewport() {
         world.position.set(host.clientWidth / 2 + state.camera.x, host.clientHeight / 2 + state.camera.y);
         world.scale.set(state.camera.zoom);
         layer.removeChildren().forEach(child => child.destroy());
-        const flowingPipeIds = new Set<string>();
-        const energyPipes = state.items.filter(item => item.itemType === 'pipe' && item.state.pipeType === 'energy');
-        const visitedPipes = new Set<string>();
-        for (const firstPipe of energyPipes) {
-          if (visitedPipes.has(firstPipe.id)) continue;
-          const queue = [firstPipe], network: PlacedItem[] = [];
-          visitedPipes.add(firstPipe.id);
-          while (queue.length) {
-            const current = queue.shift()!;
-            network.push(current);
-            for (const candidate of energyPipes) {
-              if (visitedPipes.has(candidate.id)) continue;
-              if (pipePorts(current).some(side => arePipePortsConnected(current, side, candidate, ((side + 2) % 4) as Direction))) {
-                visitedPipes.add(candidate.id);
-                queue.push(candidate);
-              }
-            }
-          }
-          const hasPower = state.items.some(device => {
-            if (device.itemType !== 'energy-generator' && device.itemType !== 'battery') return false;
-            if (Math.max(0, Number(device.state.energy) || 0) <= 0) return false;
-            return network.some(pipe => {
-              const dx = device.x - pipe.x, dy = device.y - pipe.y;
-              const side = dx === 0 && dy === -1 ? 0 : dx === 1 && dy === 0 ? 1 : dx === 0 && dy === 1 ? 2 : dx === -1 && dy === 0 ? 3 : -1;
-              return side >= 0 && pipePorts(pipe).includes(side as Direction);
-            });
-          });
-          if (hasPower) network.forEach(pipe => flowingPipeIds.add(pipe.id));
-        }
-        const itemPipes = state.items.filter(item => item.itemType === 'pipe' && item.state.pipeType === 'item');
-        const visitedItems = new Set<string>();
-        for (const firstPipe of itemPipes) {
-          if (visitedItems.has(firstPipe.id)) continue;
-          const queue = [firstPipe], network: PlacedItem[] = [];
-          visitedItems.add(firstPipe.id);
-          while (queue.length) {
-            const current = queue.shift()!;
-            network.push(current);
-            for (const candidate of itemPipes) {
-              if (visitedItems.has(candidate.id)) continue;
-              if (pipePorts(current).some(side => arePipePortsConnected(current, side, candidate, ((side + 2) % 4) as Direction))) {
-                visitedItems.add(candidate.id); queue.push(candidate);
-              }
-            }
-          }
-          const hasCurrency = state.items.some(device => device.itemType === 'bit-generator' && Number(device.state.bitBuffer) > 0 &&
-            network.some(pipe => Math.abs(device.x - pipe.x) + Math.abs(device.y - pipe.y) === 1));
-          if (hasCurrency) network.forEach(pipe => flowingPipeIds.add(pipe.id));
-        }
+        const flowingPipeIds = new Set(state.items.filter(item => item.itemType === 'pipe' && item.state.flowing === true).map(item => item.id));
         for (const item of state.items) {
           const def = getItems().find(entry => entry.id === item.itemType); if (!def) continue;
           const graphic = new Graphics(), selected = state.selectedIds.includes(item.id) || state.selectedId === item.id;
@@ -226,7 +178,7 @@ export default function PixiViewport() {
       };
       draw(); unsubscribe = useEditorStore.subscribe(draw);
       instance.ticker.add(() => {
-        if (!useEditorStore.getState().items.some(item => item.itemType === 'pipe')) return;
+        if (!useEditorStore.getState().items.some(item => item.itemType === 'pipe' && item.state.flowing === true)) return;
         animationPhase = (animationPhase + 0.012) % 1;
         draw();
       });

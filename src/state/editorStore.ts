@@ -146,6 +146,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       const items = state.items.map(item => ({ ...item, state: { ...item.state } }));
       const byId = new Map(items.map(item => [item.id, item]));
       let changed = false;
+      for (const pipe of items) if (pipe.itemType === 'pipe' && pipe.state.flowing === true) { pipe.state.flowing = false; changed = true; }
+      const markFlow = (segments: PlacedItem[]) => { for (const segment of segments) segment.state.flowing = true; };
       const energyPipes = items.filter(item => item.itemType === 'pipe' && item.state.pipeType === 'energy');
       const remaining = new Set(energyPipes.map(item => item.id));
       const components: PlacedItem[][] = [];
@@ -198,6 +200,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
             if (moved <= 0) continue;
             generator.state.energy = available - moved;
             battery.state.energy = stored + moved;
+            markFlow(component);
             available -= moved;
             transferBudget -= moved;
             changed = true;
@@ -257,6 +260,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
           const consumed = Math.min(available, energyNeeded);
           if (consumed <= 0) continue;
           source.state.energy = available - consumed;
+          const sourcePipe = energyPipes.find(pipe => adjacent(pipe) && components.some(component => component.some(segment => segment.id === pipe.id)));
+          if (sourcePipe) { const network = components.find(component => component.some(segment => segment.id === sourcePipe.id)); if (network) markFlow(network); }
           energyNeeded -= consumed;
           energyConsumed += consumed;
         }
@@ -324,6 +329,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
             const capacity = target.itemType === 'storage' ? Math.max(0, Number(target.state.capacity ?? 1000) || 0) : Number.POSITIVE_INFINITY;
             const moved = Math.min(available, throughput, Math.max(0, capacity - storedTotal));
             if (moved <= 0) continue;
+            markFlow(path);
             if (source.itemType === 'bit-generator') source.state.bitBuffer = Math.max(0, Number(source.state.bitBuffer) - moved);
             else source.state[targetKey] = Math.max(0, Number(source.state[targetKey]) - moved);
             target.state[targetKey] = Math.max(0, Number(target.state[targetKey]) || 0) + moved;
