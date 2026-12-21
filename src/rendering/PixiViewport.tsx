@@ -175,6 +175,7 @@ export default function PixiViewport() {
       };
       draw(); unsubscribe = useEditorStore.subscribe(draw);
       instance.ticker.add(() => {
+        if (!useEditorStore.getState().items.some(item => item.itemType === 'pipe' && item.state.pipeType === 'energy')) return;
         animationPhase = (animationPhase + 0.012) % 1;
         draw();
       });
