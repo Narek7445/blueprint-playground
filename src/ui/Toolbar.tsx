@@ -2,6 +2,24 @@ import { useState } from 'react';
 import { getItems } from '../engine/registry';
 import { useEditorStore } from '../state/editorStore';
 
+function NodeIcon({ itemId }: { itemId: string }) {
+  if (itemId === 'switch') {
+    return <svg viewBox="0 0 32 32" aria-hidden="true">
+      <rect x="3.5" y="8" width="25" height="16" rx="8" fill="none" stroke="currentColor" strokeWidth="2" />
+      <circle cx="21" cy="16" r="5.2" fill="currentColor" />
+    </svg>;
+  }
+  if (itemId === 'energy-generator') {
+    return <svg viewBox="0 0 32 32" aria-hidden="true">
+      <path d="M17.5 2.8 7.2 17h7.2l-1.8 12.2L25 13.8h-7.4l-.1-11Z" fill="currentColor" stroke="currentColor" strokeLinejoin="round" strokeWidth="1" />
+    </svg>;
+  }
+  return <svg viewBox="0 0 32 32" aria-hidden="true">
+    <path d="M16 3.5 27.5 10v12L16 28.5 4.5 22V10L16 3.5Z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+    <circle cx="16" cy="16" r="4" fill="currentColor" />
+  </svg>;
+}
+
 export default function Toolbar() {
   const active = useEditorStore(s => s.activeItemId);
   const tool = useEditorStore(s => s.activeTool);
@@ -28,7 +46,7 @@ export default function Toolbar() {
       <div className="inventory-heading"><span>ALL ITEMS</span><span>{items.length}</span></div>
       {items.length ? items.map(item =>
         <button key={item.id} className="inventory-item" onClick={() => { setItem(item.id); setInventoryOpen(false); }}>
-          <span className="item-dot" style={{ background: '#' + item.color.toString(16).padStart(6, '0') }} />
+          <span className="inventory-node-icon" style={{ color: '#' + item.color.toString(16).padStart(6, '0') }}><NodeIcon itemId={item.id} /></span>
           <span className="inventory-item-copy"><strong>{item.name}</strong><small>{item.description}</small></span>
           {active === item.id && tool === 'place' ? <span className="inventory-check">ACTIVE</span> : null}
         </button>
