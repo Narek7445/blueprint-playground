@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { getItem } from '../engine/registry';
 import type { Cell, Direction, ItemId, ItemState, PlacedItem } from '../engine/types';
 import { arePipePortsConnected, pipePorts, findPipeRoutes, buildPipePlacementPlan, PIPE_TYPES } from '../engine/pipes';
-import { buildSpatialIndex, getAdjacentItems, getNeighbor } from '../engine/spatialIndex';
+import { buildSpatialIndex, getCachedSpatialIndex, getAt, getAdjacentItems, getNeighbor, querySpatialBounds } from '../engine/spatialIndex';
 
 interface EditorState {
   items: PlacedItem[]; bits: number; currencyBalances: Record<string, number>; pipePreview: Cell[]; setPipePreview: (cells: Cell[]) => void; selectedId: string | null; selectedIds: string[]; activeTool: 'place' | 'select'; activeItemId: ItemId;
@@ -20,7 +20,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   items: [], bits: 0, currencyBalances: { bits: 0 }, pipePreview: [], setPipePreview: cells => set({ pipePreview: cells }), selectedId: null, selectedIds: [], activeTool: 'place', activeItemId: 'switch', camera: { x: 0, y: 0, zoom: 1 },
   placeItem: (x, y) => {
     const { activeItemId, items } = get(); const def = getItem(activeItemId);
-    if (!def || items.some(item => item.x === x && item.y === y)) return;
+    if (!def || getAt(getCachedSpatialIndex(items), x, y)) return;
     const item: PlacedItem = { id: `item-${nextId++}`, itemType: activeItemId, x, y, rotation: 0, state: { ...def.defaults } };
     set({ items: [...items, def.behavior?.onPlace?.(item) ?? item], selectedId: item.id, selectedIds: [item.id] });
   },
@@ -36,9 +36,9 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     }));
     set({ items: [...items, ...created], selectedId: created[created.length - 1].id, selectedIds: [created[created.length - 1].id] });
   },
-  selectAt: (x, y) => { const found = [...get().items].reverse().find(item => item.x === x && item.y === y); const ids = found ? [found.id] : []; set({ selectedIds: ids, selectedId: ids[0] ?? null }); },
+  selectAt: (x, y) => { const found = getAt(getCachedSpatialIndex(get().items), x, y); const ids = found ? [found.id] : []; set({ selectedIds: ids, selectedId: ids[0] ?? null }); },
   toggleSelectionAt: (x, y, additive = false) => {
-    const found = [...get().items].reverse().find(item => item.x === x && item.y === y);
+    const found = getAt(getCachedSpatialIndex(get().items), x, y);
     if (!found) { if (!additive) set({ selectedId: null, selectedIds: [] }); return; }
     const current = get().selectedIds;
     const ids = additive
@@ -49,12 +49,12 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   selectAll: () => { const ids = get().items.map(item => item.id); set({ selectedIds: ids, selectedId: ids[0] ?? null }); },
   selectInRect: (x1, y1, x2, y2, additive = false) => {
     const minX = Math.min(x1, x2), maxX = Math.max(x1, x2), minY = Math.min(y1, y2), maxY = Math.max(y1, y2);
-    const found = get().items.filter(item => item.x >= minX && item.x <= maxX && item.y >= minY && item.y <= maxY).map(item => item.id);
+    const found = querySpatialBounds(getCachedSpatialIndex(get().items), minX, minY, maxX, maxY).map(item => item.id);
     const ids = additive ? [...new Set([...get().selectedIds, ...found])] : found;
     set({ selectedIds: ids, selectedId: ids[0] ?? null });
   },
   toggleAt: (x, y) => {
-    const found = [...get().items].reverse().find(item => item.x === x && item.y === y);
+    const found = getAt(getCachedSpatialIndex(get().items), x, y);
     if (!found) { set({ selectedId: null, selectedIds: [] }); return; }
     if (found.itemType !== 'switch') { set({ selectedId: found.id, selectedIds: [found.id] }); return; }
     set(state => ({ selectedId: found.id, selectedIds: [found.id], items: state.items.map(item => item.id !== found.id ? item : {

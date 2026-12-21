@@ -13,6 +13,16 @@ export function buildSpatialIndex(items: PlacedItem[]): SpatialIndex {
   return index;
 }
 
+// Store arrays are immutable between Zustand updates, so their indexes can be safely reused.
+const spatialIndexCache = new WeakMap<PlacedItem[], SpatialIndex>();
+export function getCachedSpatialIndex(items: PlacedItem[]): SpatialIndex {
+  const cached = spatialIndexCache.get(items);
+  if (cached) return cached;
+  const index = buildSpatialIndex(items);
+  spatialIndexCache.set(items, index);
+  return index;
+}
+
 export function getAt(index: SpatialIndex, x: number, y: number): PlacedItem | undefined {
   return index.get(cellKey(x, y));
 }

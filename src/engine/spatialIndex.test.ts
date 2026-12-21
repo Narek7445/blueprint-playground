@@ -15,4 +15,10 @@ describe('spatial index', () => {
   });
   it('returns only occupied adjacent cells', () => expect(getAdjacentItems(items[0], index).map(entry => entry.item.id).sort()).toEqual(['below', 'right']));
   it('queries bounded regions without scanning unrelated cells', () => expect(querySpatialBounds(index, 0, 0, 1, 1).map(entry => entry.id).sort()).toEqual(['below', 'center', 'right']));
+  it('reuses an index for the same immutable item array', async () => {
+    const { getCachedSpatialIndex } = await import('./spatialIndex');
+    expect(getCachedSpatialIndex(items)).toBe(getCachedSpatialIndex(items));
+    expect(getCachedSpatialIndex([...items])).not.toBe(getCachedSpatialIndex(items));
+  });
+
 });
