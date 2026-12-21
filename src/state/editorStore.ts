@@ -14,9 +14,6 @@ interface EditorState {
   setCamera: (camera: Partial<EditorState['camera']>) => void; clearSelection: () => void;
 }
 let nextId = 1;
-const selected = (state: Pick<EditorState, 'selectedId' | 'selectedIds'>, ids: string[]) => ({
-  selectedIds: ids, selectedId: ids[0] ?? null,
-});
 export const useEditorStore = create<EditorState>((set, get) => ({
   items: [], selectedId: null, selectedIds: [], activeTool: 'place', activeItemId: 'switch', camera: { x: 0, y: 0, zoom: 1 },
   placeItem: (x, y) => {
