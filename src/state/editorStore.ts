@@ -134,32 +134,40 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         const devices = attachedDevices(component);
         const generators = devices.filter(item => item.itemType === 'energy-generator');
         const batteries = devices.filter(item => item.itemType === 'battery');
+        // A network's throughput is limited by its slowest pipe segment.
+        let transferBudget = Math.min(...component.map(pipe => Math.max(0, Number(pipe.state.transferRate ?? 10) || 0))) * deltaSeconds;
         for (const generator of generators) {
           let available = Math.max(0, Number(generator.state.energy) || 0);
           for (const battery of batteries) {
-            if (available <= 0) break;
+            if (available <= 0 || transferBudget <= 0) break;
             const capacity = Math.max(0, Number(battery.state.capacity) || 0);
             const stored = Math.max(0, Number(battery.state.energy) || 0);
-            const moved = Math.min(available, 10 * deltaSeconds, Math.max(0, capacity - stored));
+            const moved = Math.min(available, transferBudget, Math.max(0, capacity - stored));
             if (moved <= 0) continue;
             generator.state.energy = available - moved;
             battery.state.energy = stored + moved;
             available -= moved;
+            transferBudget -= moved;
             changed = true;
           }
         }
-        for (const source of batteries) {
-          const sourceCapacity = Math.max(0, Number(source.state.capacity) || 0);
-          const sourceEnergy = Math.max(0, Number(source.state.energy) || 0);
-          if (!sourceCapacity || !sourceEnergy) continue;
-          const target = batteries.filter(candidate => candidate.id !== source.id && Number(candidate.state.capacity) > 0)
-            .sort((a, b) => Number(a.state.energy) / Number(a.state.capacity) - Number(b.state.energy) / Number(b.state.capacity))[0];
-          if (!target) continue;
-          const targetCapacity = Math.max(0, Number(target.state.capacity) || 0);
-          const targetEnergy = Math.max(0, Number(target.state.energy) || 0);
-          if (sourceEnergy / sourceCapacity <= targetEnergy / targetCapacity) continue;
-          const moved = Math.min(10 * deltaSeconds, sourceEnergy, targetCapacity - targetEnergy);
-          if (moved > 0) { source.state.energy = sourceEnergy - moved; target.state.energy = targetEnergy + moved; changed = true; }
+        // Remaining network throughput can balance energy between batteries.
+        while (transferBudget > 0) {
+          const sources = batteries.filter(source => Number(source.state.energy) > 0 && Number(source.state.capacity) > 0);
+          const targets = batteries.filter(target => Number(target.state.capacity) > Number(target.state.energy));
+          if (!sources.length || !targets.length) break;
+          sources.sort((a, b) => Number(b.state.energy) / Number(b.state.capacity) - Number(a.state.energy) / Number(a.state.capacity));
+          targets.sort((a, b) => Number(a.state.energy) / Number(a.state.capacity) - Number(b.state.energy) / Number(b.state.capacity));
+          const source = sources[0], target = targets[0];
+          const sourceRatio = Number(source.state.energy) / Number(source.state.capacity);
+          const targetRatio = Number(target.state.energy) / Number(target.state.capacity);
+          if (source.id === target.id || sourceRatio <= targetRatio) break;
+          const moved = Math.min(transferBudget, Number(source.state.energy), Number(target.state.capacity) - Number(target.state.energy));
+          if (moved <= 0) break;
+          source.state.energy = Number(source.state.energy) - moved;
+          target.state.energy = Number(target.state.energy) + moved;
+          transferBudget -= moved;
+          changed = true;
         }
       }
       return changed ? { items } : state;

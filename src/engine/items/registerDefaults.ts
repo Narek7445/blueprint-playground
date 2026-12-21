@@ -14,7 +14,7 @@ registerItem({
   id: 'pipe', name: 'Pipe',
   description: 'A directional transport segment. Adjacent matching ports connect automatically.',
   category: 'Transport', color: 0x8b5cf6, footprint: { width: 1, height: 1 },
-  defaults: { pipeType: 'energy', pipeRoute: 'left-right' },
+  defaults: { pipeType: 'energy', pipeRoute: 'left-right', transferRate: 10 },
 });
 
 registerItem({

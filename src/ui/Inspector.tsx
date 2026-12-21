@@ -24,6 +24,7 @@ export default function Inspector() {
         {commonTypes && item.itemType === 'pipe' ? <>
           <label className="setting-field"><span>Transport type</span><select className="pipe-type-select" value={String(item.state.pipeType ?? 'energy')} onChange={event => update({ pipeType: event.target.value })}><option value="energy">Energy</option><option value="item">Items</option></select></label>
           <label className="setting-field"><span>Flow route</span><select className="pipe-type-select" value={String(item.state.pipeRoute ?? 'left-right')} onChange={event => update({ pipeRoute: event.target.value })}>{PIPE_ROUTE_OPTIONS.map(route => <option key={route.value} value={route.value}>{route.label}</option>)}</select></label>
+          <NumberSetting label="Transfer speed" value={Number(item.state.transferRate ?? 10)} suffix="E / SEC" onChange={transferRate => update({ transferRate })} />
         </> : null}
         {commonTypes && item.itemType === 'energy-generator' ? <>
           <NumberSetting label="Generation speed" value={Number(item.state.generationSpeed)} suffix="E / SEC" onChange={generationSpeed => update({ generationSpeed })} />
@@ -32,7 +33,7 @@ export default function Inspector() {
         {commonTypes && item.itemType === 'battery' ? <NumberSetting label="Energy capacity" value={Number(item.state.capacity)} suffix="ENERGY" onChange={capacity => update({ capacity })} /> : null}
         {commonTypes && item.itemType === 'switch' ? <label className="setting-field"><span>Default state</span><button className={item.state.enabled ? 'toggle on' : 'toggle'} onClick={() => update({ enabled: !item.state.enabled })}>{item.state.enabled ? 'ON' : 'OFF'}</button></label> : null}
         {!commonTypes ? <p className="inspector-note">Select objects of the same type to edit their settings together.</p> : null}
-        {sharedKeys.filter(key => !['enabled','value','pipeType','pipeRoute','generationSpeed','capacity','energy'].includes(key)).map(key => {
+        {sharedKeys.filter(key => !['enabled','value','pipeType','pipeRoute','transferRate','generationSpeed','capacity','energy'].includes(key)).map(key => {
           const values = selected.map(entry => entry.state[key]);
           const same = values.every(value => value === values[0]);
           return <div className="property property-control" key={key}><label>{key}</label><strong>{same ? String(values[0]) : 'Mixed values'}</strong></div>;
@@ -54,6 +55,7 @@ export default function Inspector() {
     {pipe ? <Section title="PIPE CONFIGURATION">
       <label className="setting-field"><span>Transport type</span><select className="pipe-type-select" value={String(item.state.pipeType ?? 'energy')} onChange={event => update({ pipeType: event.target.value })}><option value="energy">Energy</option><option value="item">Items</option></select></label>
       <label className="setting-field"><span>Flow route</span><select className="pipe-type-select" value={String(item.state.pipeRoute ?? 'left-right')} onChange={event => update({ pipeRoute: event.target.value })}>{PIPE_ROUTE_OPTIONS.map(route => <option key={route.value} value={route.value}>{route.label}</option>)}</select></label>
+          <NumberSetting label="Transfer speed" value={Number(item.state.transferRate ?? 10)} suffix="E / SEC" onChange={transferRate => update({ transferRate })} />
       <div className="pipe-type-preview"><span style={{ background: pipeColor }} />{item.state.pipeType === 'item' ? 'ITEM PIPE · BLUE' : 'ENERGY PIPE · PURPLE'}</div>
       <div className="property"><span>Matching pipe segments</span><strong>{connected}</strong></div><div className="inspector-note">Rotate with R to turn the route. Matching ports connect automatically.</div>
     </Section> : null}
