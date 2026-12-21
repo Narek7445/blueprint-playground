@@ -68,12 +68,47 @@ function drawPipe(graphic: Graphics, item: PlacedItem, allItems: PlacedItem[], s
   graphic.circle(TILE_SIZE - 7, 7, 2.7).fill({ color: statusColor });
   graphic.position.set(item.x * TILE_SIZE, item.y * TILE_SIZE);
 }
+
+function drawPipeFlow(graphic: Graphics, item: PlacedItem, phase: number) {
+  const center = TILE_SIZE / 2, edge = 2;
+  const ports = pipePorts(item), sides = pipeRouteSides(item);
+  const itemPipe = item.state.pipeType === 'item';
+  const point = (x: number, y: number) => {
+    graphic.circle(x, y, 3.2).fill({ color: 0xffffff, alpha: 0.96 });
+    graphic.circle(x, y, 5.2).stroke({ color: itemPipe ? 0x8fcaff : 0xc4a7ff, alpha: 0.55, width: 1.2 });
+  };
+  if (sides) {
+    const from = SIDE_VECTOR[sides.from], to = SIDE_VECTOR[sides.to];
+    const pointAt = (t: number) => {
+      if (t < 0.5) {
+        const k = t * 2;
+        return { x: center + from.x * (center - edge) * (1 - k), y: center + from.y * (center - edge) * (1 - k) };
+      }
+      const k = (t - 0.5) * 2;
+      return { x: center + to.x * (center - edge) * k, y: center + to.y * (center - edge) * k };
+    };
+    for (let i = 0; i < 3; i++) {
+      const p = pointAt((phase + i / 3) % 1);
+      point(p.x, p.y);
+    }
+  } else {
+    for (let i = 0; i < ports.length; i++) {
+      const t = (phase + i / ports.length) % 1;
+      const vector = SIDE_VECTOR[ports[i]];
+      point(center + vector.x * (center - edge) * t, center + vector.y * (center - edge) * t);
+    }
+  }
+  graphic.position.set(item.x * TILE_SIZE, item.y * TILE_SIZE);
+}
+
 export default function PixiViewport() {
   const hostRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const host = hostRef.current; if (!host) return;
     let disposed = false, app: Application | undefined, unsubscribe: (() => void) | undefined, animationPhase = 0;
     const graphicsById = new Map<string, { graphic: Graphics; signature: string }>();
+    const flowGraphicsById = new Map<string, Graphics>();
+    let visibleFlowingPipes: PlacedItem[] = [];
     void (async () => {
       const instance = new Application(); app = instance;
       await instance.init({ background: '#f7f9fc', antialias: true, resolution: Math.min(window.devicePixelRatio || 1, 2), autoDensity: true, resizeTo: host });
@@ -85,12 +120,31 @@ export default function PixiViewport() {
       for (let y = -80; y <= 80; y++) grid.moveTo(-80 * TILE_SIZE, y * TILE_SIZE).lineTo(80 * TILE_SIZE, y * TILE_SIZE);
       grid.stroke({ color: DESIGN.canvas.grid, alpha: 1, width: 1 }); world.addChild(grid);
       const layer = new Container(); world.addChild(layer);
+      const animationLayer = new Container(); world.addChild(animationLayer);
+      const previewLayer = new Container(); world.addChild(previewLayer);
+      const drawAnimation = () => {
+        const activeIds = new Set(visibleFlowingPipes.map(item => item.id));
+        for (const [id, graphic] of flowGraphicsById) {
+          if (!activeIds.has(id)) { graphic.destroy(); flowGraphicsById.delete(id); }
+        }
+        for (const item of visibleFlowingPipes) {
+          let graphic = flowGraphicsById.get(item.id);
+          if (!graphic) {
+            graphic = new Graphics();
+            flowGraphicsById.set(item.id, graphic);
+            animationLayer.addChild(graphic);
+          }
+          graphic.clear();
+          drawPipeFlow(graphic, item, animationPhase);
+        }
+      };
       const draw = () => {
         if (disposed) return;
         const state = useEditorStore.getState();
         world.position.set(host.clientWidth / 2 + state.camera.x, host.clientHeight / 2 + state.camera.y);
         world.scale.set(state.camera.zoom);
-        layer.removeChildren();
+        for (const entry of graphicsById.values()) entry.graphic.visible = false;
+        for (const child of previewLayer.removeChildren()) child.destroy();
         const index = buildSpatialIndex(state.items);
         const visibleMinX = Math.floor((-host.clientWidth / 2 - state.camera.x) / state.camera.zoom / TILE_SIZE) - 2;
         const visibleMaxX = Math.ceil((host.clientWidth / 2 - state.camera.x) / state.camera.zoom / TILE_SIZE) + 2;
@@ -99,24 +153,28 @@ export default function PixiViewport() {
         const visibleItems = querySpatialBounds(index, visibleMinX, visibleMinY, visibleMaxX, visibleMaxY);
         const liveIds = new Set(state.items.map(item => item.id));
         for (const [id, entry] of graphicsById) if (!liveIds.has(id)) { entry.graphic.destroy(); graphicsById.delete(id); }
-        const flowingPipeIds = new Set(state.items.filter(item => item.itemType === 'pipe' && item.state.flowing === true).map(item => item.id));
+        visibleFlowingPipes = visibleItems.filter(item => item.itemType === 'pipe' && item.state.flowing === true);
         const definitions = new Map(getItems().map(entry => [entry.id, entry]));
         for (const item of visibleItems) {
           const def = definitions.get(item.itemType); if (!def) continue;
           const selected = state.selectedIds.includes(item.id) || state.selectedId === item.id;
-          const flowing = flowingPipeIds.has(item.id);
+          const flowing = item.state.flowing === true;
           const status = getNodeStatus(item, state.items, index);
           const localTopology = item.itemType === 'pipe' ? pipePorts(item).map(side => {
             const neighbor = getNeighbor(item, side, index);
             return neighbor ? `${side}:${neighbor.id}:${neighbor.state.pipeType}:${neighbor.state.pipeRoute}:${neighbor.rotation}` : `${side}:empty`;
           }).join(',') : '';
-          const signature = JSON.stringify(item) + selected + status.label + status.detail + localTopology + (flowing ? animationPhase : '');
+          const signature = JSON.stringify(item) + selected + status.label + status.detail + localTopology;
           const cached = graphicsById.get(item.id);
           const graphic = cached?.graphic ?? new Graphics();
-          if (cached?.signature === signature) { layer.addChild(graphic); continue; }
+          if (cached?.signature === signature) { graphic.visible = true; continue; }
           graphic.clear();
           if (item.itemType === 'pipe') {
-            drawPipe(graphic, item, state.items, selected, animationPhase, flowing, index, status); layer.addChild(graphic); graphicsById.set(item.id, { graphic, signature }); continue;
+            drawPipe(graphic, item, state.items, selected, 0, false, index, status);
+            graphic.visible = true;
+            if (!cached) layer.addChild(graphic);
+            graphicsById.set(item.id, { graphic, signature });
+            continue;
           }
           if (item.itemType === 'storage') {
             const amount = Object.entries(item.state).filter(([key]) => key.startsWith('currency_')).reduce((sum, [, value]) => sum + Math.max(0, Number(value) || 0), Math.max(0, Number(item.state.bitAmount) || 0)), capacity = Math.max(1, Number(item.state.capacity) || 1000);
@@ -175,7 +233,9 @@ export default function PixiViewport() {
           graphic.circle(TILE_SIZE - 7, 7, 4).fill({ color: 0xffffff });
           graphic.circle(TILE_SIZE - 7, 7, 2.7).fill({ color: statusColor });
           graphic.position.set(item.x * TILE_SIZE, item.y * TILE_SIZE);
-          graphic.rotation = item.rotation * Math.PI / 2; layer.addChild(graphic);
+          graphic.rotation = item.rotation * Math.PI / 2;
+          graphic.visible = true;
+          if (!cached) layer.addChild(graphic);
           graphicsById.set(item.id, { graphic, signature });
         }
         if (state.activeTool === 'place' && state.activeItemId === 'pipe' && state.pipePreview.length) {
@@ -192,15 +252,16 @@ export default function PixiViewport() {
               .stroke({ color: 0x8b5cf6, alpha: 0.35, width: 1.5 });
             drawPipe(ghost, item, [...state.items, ...previewItems], false, animationPhase, false, previewIndex);
             ghost.alpha = 0.42;
-            layer.addChild(ghost);
+            previewLayer.addChild(ghost);
           }
         }
+        drawAnimation();
       };
       draw(); unsubscribe = useEditorStore.subscribe(draw);
       instance.ticker.add(() => {
-        if (!useEditorStore.getState().items.some(item => item.itemType === 'pipe' && item.state.flowing === true)) return;
+        if (!visibleFlowingPipes.length) return;
         animationPhase = (animationPhase + 0.012) % 1;
-        draw();
+        drawAnimation();
       });
     })();
     return () => { disposed = true; unsubscribe?.(); if (app) app.destroy({ removeView: true }, { children: true }); host.replaceChildren(); };
