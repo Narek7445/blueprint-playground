@@ -6,7 +6,6 @@ import { buildSpatialIndex, getAdjacentItems, getNeighbor, type SpatialIndex } f
 export type NodeStatusTone = 'active' | 'idle' | 'attention';
 export interface NodeStatus { label: string; detail: string; tone: NodeStatusTone; connections?: number }
 
-const adjacent = (a: PlacedItem, b: PlacedItem) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) === 1;
 const currencyTotal = (item: PlacedItem) => Object.entries(item.state)
   .filter(([key, value]) => key.startsWith('currency_') && Number(value) > 0)
   .reduce((sum, [, value]) => sum + Number(value), Math.max(0, Number(item.state.bitAmount) || 0));

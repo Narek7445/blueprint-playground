@@ -100,14 +100,17 @@ export default function PixiViewport() {
         const liveIds = new Set(state.items.map(item => item.id));
         for (const [id, entry] of graphicsById) if (!liveIds.has(id)) { entry.graphic.destroy(); graphicsById.delete(id); }
         const flowingPipeIds = new Set(state.items.filter(item => item.itemType === 'pipe' && item.state.flowing === true).map(item => item.id));
-        const topologySignature = state.items.filter(item => item.itemType === 'pipe').map(item => `${item.id}:${item.x},${item.y}:${item.state.pipeType}:${item.state.pipeRoute}:${item.rotation}`).join('|');
         const definitions = new Map(getItems().map(entry => [entry.id, entry]));
         for (const item of visibleItems) {
           const def = definitions.get(item.itemType); if (!def) continue;
           const selected = state.selectedIds.includes(item.id) || state.selectedId === item.id;
           const flowing = flowingPipeIds.has(item.id);
           const status = getNodeStatus(item, state.items, index);
-          const signature = JSON.stringify(item) + selected + status.label + status.detail + topologySignature + (flowing ? animationPhase : '');
+          const localTopology = item.itemType === 'pipe' ? pipePorts(item).map(side => {
+            const neighbor = getNeighbor(item, side, index);
+            return neighbor ? `${side}:${neighbor.id}:${neighbor.state.pipeType}:${neighbor.state.pipeRoute}:${neighbor.rotation}` : `${side}:empty`;
+          }).join(',') : '';
+          const signature = JSON.stringify(item) + selected + status.label + status.detail + localTopology + (flowing ? animationPhase : '');
           const cached = graphicsById.get(item.id);
           const graphic = cached?.graphic ?? new Graphics();
           if (cached?.signature === signature) { layer.addChild(graphic); continue; }
@@ -121,7 +124,7 @@ export default function PixiViewport() {
             graphic.roundRect(4, 4, TILE_SIZE - 8, TILE_SIZE - 8, 7).fill({ color: def.visual?.surface ?? 0xe7f3ff }).stroke({ color: selected ? DESIGN.canvas.selection : def.visual?.border ?? 0x3287c9, width: selected ? 2.5 : 1.5 });
             for (let row = 0; row < 3; row++) graphic.roundRect(12, 10 + row * 11, TILE_SIZE - 24, 7, 2).fill({ color: def.visual?.accent ?? 0x3287c9, alpha: 0.28 + ratio * 0.65 });
           } else if (item.itemType === 'collector') {
-            const color = 0xe05252;
+            const color = def.visual?.accent ?? 0xe05252;
             graphic.roundRect(4, 4, TILE_SIZE - 8, TILE_SIZE - 8, 8)
               .fill({ color: def.visual?.surface ?? 0xffeeee })
               .stroke({ color: selected ? DESIGN.canvas.selection : def.visual?.border ?? color, width: selected ? 2.5 : 1.5 });
@@ -142,7 +145,7 @@ export default function PixiViewport() {
             const ratio = capacity > 0 ? Math.min(1, energy / capacity) : 0;
             graphic.roundRect(8, 9, TILE_SIZE - 16, TILE_SIZE - 18, 6).fill({ color: def.visual?.surface ?? 0xe1f7f5 }).stroke({ color: selected ? DESIGN.canvas.selection : def.visual?.border ?? 0x0e9f9a, width: selected ? 2.5 : 1.5 });
             graphic.roundRect(TILE_SIZE / 2 - 6, 5, 12, 5, 2).fill({ color: def.visual?.accent ?? 0x0e9f9a });
-            if (ratio > 0) graphic.roundRect(11, TILE_SIZE - 12 - ratio * (TILE_SIZE - 26), TILE_SIZE - 22, ratio * (TILE_SIZE - 26), 3).fill({ color: 0x0e9f9a });
+            if (ratio > 0) graphic.roundRect(11, TILE_SIZE - 12 - ratio * (TILE_SIZE - 26), TILE_SIZE - 22, ratio * (TILE_SIZE - 26), 3).fill({ color: def.visual?.accent ?? 0x0e9f9a });
             graphic.moveTo(TILE_SIZE / 2, 15).lineTo(TILE_SIZE / 2, 25).stroke({ color: 0xffffff, width: 2.5, cap: 'round' });
           } else if (item.itemType === 'bit-generator') {
             graphic.roundRect(4, 4, TILE_SIZE - 8, TILE_SIZE - 8, 8).fill({ color: def.visual?.surface ?? 0xfff4dc }).stroke({ color: selected ? DESIGN.canvas.selection : def.visual?.border ?? 0xc58a25, width: selected ? 2.5 : 1.5 });
@@ -152,13 +155,13 @@ export default function PixiViewport() {
             }
             for (let pin = 0; pin < 2; pin++) {
               const offset = TILE_SIZE / 2 - 5 + pin * 10;
-              graphic.moveTo(offset, 4).lineTo(offset, 1).stroke({ color: 0xc58a25, width: 2 });
+              graphic.moveTo(offset, 4).lineTo(offset, 1).stroke({ color: def.visual?.accent ?? 0xc58a25, width: 2 });
               graphic.moveTo(offset, TILE_SIZE - 4).lineTo(offset, TILE_SIZE - 1).stroke({ color: 0xc58a25, width: 2 });
               graphic.moveTo(4, offset).lineTo(1, offset).stroke({ color: 0xc58a25, width: 2 });
               graphic.moveTo(TILE_SIZE - 4, offset).lineTo(TILE_SIZE - 1, offset).stroke({ color: 0xc58a25, width: 2 });
             }
           } else if (item.itemType === 'energy-generator') {
-            const palette = { surface: 0xe1f6eb, border: 0x15945d, core: 0x16a36a, detail: 0xffffff };
+            const palette = { surface: def.visual?.surface ?? 0xe1f6eb, border: def.visual?.border ?? 0x15945d, core: def.visual?.accent ?? 0x16a36a, detail: 0xffffff };
             graphic.roundRect(3, 3, TILE_SIZE - 6, TILE_SIZE - 6, 10).fill(palette.surface).stroke({ color: selected ? DESIGN.canvas.selection : palette.border, width: selected ? 2.5 : 1.5 });
             graphic.circle(TILE_SIZE / 2, TILE_SIZE / 2, 11).fill(palette.core);
             graphic.moveTo(TILE_SIZE / 2, 12).lineTo(TILE_SIZE / 2, TILE_SIZE / 2 - 4).lineTo(TILE_SIZE / 2 + 9, TILE_SIZE / 2 + 7).stroke({ color: palette.detail, width: 2.5, cap: 'round', join: 'round' });
