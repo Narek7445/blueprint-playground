@@ -274,3 +274,11 @@ kbd{padding:2px 4px;border:1px solid #dce4ee;border-radius:4px;background:#fff;c
 .hotbar-slot[data-tooltip]:hover::after,.hotbar-slot[data-tooltip]:focus-visible::after,.inventory-button[data-tooltip]:hover::after,.inventory-button[data-tooltip]:focus-visible::after{opacity:1;visibility:visible;transform:translate(-50%,0)}
 .hotbar-slot:focus-visible,.inventory-button:focus-visible{outline:2px solid #75a9dc;outline-offset:2px}
 @media(max-width:760px){.hotbar-slot,.inventory-button,.hotbar-slot.item-slot{width:38px;min-width:38px;height:38px;padding:0}.hotbar-slot .node-icon-frame{width:30px;height:30px}.hotbar-slot .node-icon-frame svg{width:22px;height:22px}.hotbar-select-icon{width:30px;height:30px}}
+
+
+/* More prominent currency balances in the top bar. */
+.currency-chip{gap:8px;padding:7px 11px}
+.currency-chip strong{font:800 14px 'DM Mono',monospace;letter-spacing:-.25px}
+.currency-chip .currency-icon{width:20px;height:20px}
+.currency-code{min-width:20px;height:20px;font-size:9px;font-weight:800}
+@media(max-width:520px){.currency-chip{gap:5px;padding:5px 6px}.currency-chip strong{font-size:12px}.currency-chip .currency-icon{width:17px;height:17px}.currency-code{min-width:17px;height:17px;font-size:8px}}
