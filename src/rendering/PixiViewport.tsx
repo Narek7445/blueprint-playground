@@ -247,9 +247,10 @@ export default function PixiViewport() {
           const previewIndex = buildSpatialIndex([...state.items, ...previewItems]);
           for (const item of previewItems) {
             const ghost = new Graphics();
+            const previewColor = item.state.pipeType === 'item' ? 0x2684d9 : 0x8b5cf6;
             ghost.roundRect(2, 2, TILE_SIZE - 4, TILE_SIZE - 4, 7)
-              .fill({ color: 0x8b5cf6, alpha: 0.12 })
-              .stroke({ color: 0x8b5cf6, alpha: 0.35, width: 1.5 });
+              .fill({ color: previewColor, alpha: 0.12 })
+              .stroke({ color: previewColor, alpha: 0.35, width: 1.5 });
             drawPipe(ghost, item, [...state.items, ...previewItems], false, animationPhase, false, previewIndex);
             ghost.alpha = 0.42;
             previewLayer.addChild(ghost);

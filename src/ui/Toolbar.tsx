@@ -42,7 +42,7 @@ export default function Toolbar() {
         <div className="inventory-results-heading"><span>ALL ITEMS</span><span>{filteredItems.length} / {items.length}</span></div>
         <div className="inventory-grid">
           {filteredItems.map(item => <button key={item.id} className={active === item.id && tool === 'place' ? 'inventory-card selected' : 'inventory-card'} onClick={() => { setItem(item.id); setInventoryOpen(false); setSearch(''); }}>
-            <span className="inventory-card-icon" style={{ color: '#' + item.color.toString(16).padStart(6, '0') }}><NodeIcon itemId={item.id} /></span><span className="inventory-card-copy"><strong>{item.name}</strong><small>{item.category}</small><p>{item.description}</p></span>{active === item.id && tool === 'place' ? <span className="inventory-check">SELECTED</span> : <span className="inventory-card-arrow">↗</span>}
+            <span className="inventory-card-icon" style={{ color: '#' + (item.visual?.accent ?? item.color).toString(16).padStart(6, '0') }}><NodeIcon itemId={item.id} /></span><span className="inventory-card-copy"><strong>{item.name}</strong><small>{item.category}</small><p>{item.description}</p></span>{active === item.id && tool === 'place' ? <span className="inventory-check">SELECTED</span> : <span className="inventory-card-arrow">↗</span>}
           </button>)}
           {!filteredItems.length ? <div className="inventory-no-results">No items match “{search}”. Try another search.</div> : null}
         </div>
