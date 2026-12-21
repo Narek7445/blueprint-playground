@@ -27,6 +27,8 @@ describe('pipe topology', () => {
     const routes = findPipeRoutes(source, [source, tee, storage, collector], 'item');
     expect(routes.map(route => route.target.id).sort()).toEqual(['collector', 'storage']);
     expect(routes.every(route => route.segments[0].id === 'tee')).toBe(true);
+    expect(routes.find(route => route.target.id === 'storage')?.segments.map(segment => segment.id)).toEqual(['tee']);
+    expect(routes.find(route => route.target.id === 'collector')?.segments.map(segment => segment.id)).toEqual(['tee']);
   });
   it('uses the same automatic junction plan for preview and placement', () => {
     const existing = node('existing', 'pipe', 1, 0, 'left-right');

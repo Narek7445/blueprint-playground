@@ -16,7 +16,8 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 export default function Inspector({ onClose }: { onClose: () => void }) {
   const items = useEditorStore(s => s.items);
   const selectedIds = useEditorStore(s => s.selectedIds);
-  const selected = items.filter(item => selectedIds.includes(item.id));
+  const selectedIdSet = new Set(selectedIds);
+  const selected = items.filter(item => selectedIdSet.has(item.id));
   const item = selected[0];
   const update = useEditorStore(s => s.updateSelectedState), rotate = useEditorStore(s => s.rotateSelected), remove = useEditorStore(s => s.deleteSelected), clear = useEditorStore(s => s.clearSelection), collectFromNode = useEditorStore(s => s.collectFromNode);
   if (!item) return <aside className="inspector"><div className="inspector-topline"><span className="panel-title">CONTEXT</span><span className="inspector-count">0 SELECTED</span><button className="context-close" onClick={onClose} aria-label="Close context">×</button></div><div className="empty-inspector"><div className="empty-inspector-icon"><NodeIcon itemId="switch" /></div><strong>No node selected</strong><span>Select a node on the board to inspect its status and configure its behavior.</span></div><div className="inspector-shortcuts"><span>SHIFT + CLICK <b>Multi-select</b></span><span>CTRL + A <b>Select all</b></span><span>ESC <b>Clear selection</b></span></div></aside>;

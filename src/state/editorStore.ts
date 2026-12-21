@@ -140,7 +140,21 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       }
       for (const pipe of items) if (pipe.itemType === 'pipe' && pipe.state.flowing === true) { pipe.state.flowing = false; changed = true; }
       const markFlow = (segments: PlacedItem[]) => { for (const segment of segments) segment.state.flowing = true; };
-      const energyPipes = items.filter(item => item.itemType === 'pipe' && item.state.pipeType === 'energy');
+      const energyPipes: PlacedItem[] = [];
+      const bitGenerators: PlacedItem[] = [];
+      const itemPipes: PlacedItem[] = [];
+      const transportSources: PlacedItem[] = [];
+      for (const item of items) {
+        if (item.itemType === 'pipe') {
+          if (item.state.pipeType === 'energy') energyPipes.push(item);
+          else if (item.state.pipeType === 'item') itemPipes.push(item);
+        } else if (item.itemType === 'bit-generator') {
+          bitGenerators.push(item);
+          transportSources.push(item);
+        } else if (item.itemType === 'storage') {
+          transportSources.push(item);
+        }
+      }
       const remaining = new Set(energyPipes.map(item => item.id));
       const components: PlacedItem[][] = [];
       while (remaining.size) {
@@ -163,7 +177,10 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         components.push(component);
       }
       const componentByPipe = new Map<string, PlacedItem[]>();
-      for (const component of components) for (const pipe of component) componentByPipe.set(pipe.id, component);
+      const devicesByPipe = new Map<string, PlacedItem[]>();
+      for (const component of components) {
+        for (const pipe of component) componentByPipe.set(pipe.id, component);
+      }
       const attachedDevices = (component: PlacedItem[]) => {
         const devices = new Map<string, PlacedItem>();
         for (const pipe of component) for (const { side, item: device } of getAdjacentItems(pipe, spatialIndex)) {
@@ -175,10 +192,13 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       };
       for (const component of components) {
         const devices = attachedDevices(component);
+        for (const pipe of component) devicesByPipe.set(pipe.id, devices);
         const generators = devices.filter(item => item.itemType === 'energy-generator');
         const batteries = devices.filter(item => item.itemType === 'battery');
         // A network's throughput is limited by its slowest pipe segment.
-        let transferBudget = Math.min(...component.map(pipe => Math.max(0, Number(pipe.state.transferRate ?? 10) || 0))) * deltaSeconds;
+        const minimumTransferRate = component.reduce((minimum, pipe) =>
+          Math.min(minimum, Math.max(0, Number(pipe.state.transferRate ?? 10) || 0)), Number.POSITIVE_INFINITY);
+        let transferBudget = minimumTransferRate * deltaSeconds;
         for (const generator of generators) {
           let available = Math.max(0, Number(generator.state.energy) || 0);
           for (const battery of batteries) {
@@ -215,7 +235,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         }
       }
       // Bit Generators produce into their own finite buffer. Production pauses when full.
-      for (const bitGenerator of items.filter(item => item.itemType === 'bit-generator')) {
+      for (const bitGenerator of bitGenerators) {
         const bufferCapacity = Math.max(0, Number(bitGenerator.state.bitCapacity ?? 25) || 0);
         const stored = Math.min(bufferCapacity, Math.max(0, Number(bitGenerator.state.bitBuffer) || 0));
         bitGenerator.state.bitBuffer = stored;
@@ -232,7 +252,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         ).map(candidate => candidate.id));
         for (const pipe of adjacent.filter(candidate => candidate.itemType === 'pipe' && candidate.state.pipeType === 'energy')) {
           const network = componentByPipe.get(pipe.id);
-          if (network) for (const source of attachedDevices(network)) sourceIds.add(source.id);
+          if (network) for (const source of (devicesByPipe.get(pipe.id) ?? [])) sourceIds.add(source.id);
         }
         const sources = [...sourceIds].map(id => byId.get(id)).filter((candidate): candidate is PlacedItem => !!candidate);
         if (!sources.length) continue;
@@ -261,11 +281,9 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       // Currency-agnostic transport follows the shared directed pipe graph, including branches.
       const currencyEntries = (item: PlacedItem) =>
         Object.entries(getCurrencyAmounts(item.state)) as Array<readonly [string, number]>;
-      const itemPipeBudgets = new Map(items
-        .filter(item => item.itemType === 'pipe' && item.state.pipeType === 'item')
-        .map(pipe => [pipe.id, Math.max(0, Number(pipe.state.transferRate ?? 10) || 0) * deltaSeconds]));
-      const sources = items.filter(item => item.itemType === 'bit-generator' || item.itemType === 'storage');
-      for (const source of sources) {
+      const itemPipeBudgets = new Map(itemPipes.map(pipe =>
+        [pipe.id, Math.max(0, Number(pipe.state.transferRate ?? 10) || 0) * deltaSeconds]));
+      for (const source of transportSources) {
         const routes = findPipeRoutes(source, items, 'item', spatialIndex);
         if (!routes.length) continue;
         const sourceCurrencies = source.itemType === 'bit-generator'

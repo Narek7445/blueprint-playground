@@ -7,7 +7,8 @@ import { pipePorts, arePipePortsConnected, pipeRouteSides, buildPipePlacementPla
 import type { Direction, PlacedItem } from '../engine/types';
 import { useEditorStore } from '../state/editorStore';
 import { getNodeStatus } from '../engine/nodeStatus';
-import { buildSpatialIndex, getNeighbor, querySpatialBounds } from '../engine/spatialIndex';
+import { buildSpatialIndex, getCachedSpatialIndex, getNeighbor, querySpatialBounds } from '../engine/spatialIndex';
+import { getNodeVisualStateSignature } from './visualSignature';
 import type { SpatialIndex } from '../engine/spatialIndex';
 import { getCurrencyTotal } from '../engine/currency';
 
@@ -110,6 +111,8 @@ export default function PixiViewport() {
     const graphicsById = new Map<string, { graphic: Graphics; signature: string }>();
     const flowGraphicsById = new Map<string, Graphics>();
     let visibleFlowingPipes: PlacedItem[] = [];
+    let indexedItems: PlacedItem[] | null = null;
+    let liveIds = new Set<string>();
     void (async () => {
       const instance = new Application(); app = instance;
       await instance.init({ background: '#f7f9fc', antialias: true, resolution: Math.min(window.devicePixelRatio || 1, 2), autoDensity: true, resizeTo: host });
@@ -123,11 +126,8 @@ export default function PixiViewport() {
       const layer = new Container(); world.addChild(layer);
       const animationLayer = new Container(); world.addChild(animationLayer);
       const previewLayer = new Container(); world.addChild(previewLayer);
+      const definitions = new Map(getItems().map(entry => [entry.id, entry]));
       const drawAnimation = () => {
-        const activeIds = new Set(visibleFlowingPipes.map(item => item.id));
-        for (const [id, graphic] of flowGraphicsById) {
-          if (!activeIds.has(id)) { graphic.destroy(); flowGraphicsById.delete(id); }
-        }
         for (const item of visibleFlowingPipes) {
           let graphic = flowGraphicsById.get(item.id);
           if (!graphic) {
@@ -146,25 +146,32 @@ export default function PixiViewport() {
         world.scale.set(state.camera.zoom);
         for (const entry of graphicsById.values()) entry.graphic.visible = false;
         for (const child of previewLayer.removeChildren()) child.destroy();
-        const index = buildSpatialIndex(state.items);
+        const index = getCachedSpatialIndex(state.items);
+        if (indexedItems !== state.items) {
+          indexedItems = state.items;
+          liveIds = new Set(state.items.map(item => item.id));
+        }
         const visibleMinX = Math.floor((-host.clientWidth / 2 - state.camera.x) / state.camera.zoom / TILE_SIZE) - 2;
         const visibleMaxX = Math.ceil((host.clientWidth / 2 - state.camera.x) / state.camera.zoom / TILE_SIZE) + 2;
         const visibleMinY = Math.floor((-host.clientHeight / 2 - state.camera.y) / state.camera.zoom / TILE_SIZE) - 2;
         const visibleMaxY = Math.ceil((host.clientHeight / 2 - state.camera.y) / state.camera.zoom / TILE_SIZE) + 2;
         const visibleItems = querySpatialBounds(index, visibleMinX, visibleMinY, visibleMaxX, visibleMaxY);
-        const liveIds = new Set(state.items.map(item => item.id));
         for (const [id, entry] of graphicsById) if (!liveIds.has(id)) { entry.graphic.destroy(); graphicsById.delete(id); }
         visibleFlowingPipes = visibleItems.filter(item => item.itemType === 'pipe' && item.state.flowing === true);
-        const definitions = new Map(getItems().map(entry => [entry.id, entry]));
+        const activeFlowIds = new Set(visibleFlowingPipes.map(item => item.id));
+        for (const [id, graphic] of flowGraphicsById) {
+          if (!activeFlowIds.has(id)) { graphic.destroy(); flowGraphicsById.delete(id); }
+        }
+        const selectedIds = new Set(state.selectedIds);
         for (const item of visibleItems) {
           const def = definitions.get(item.itemType); if (!def) continue;
-          const selected = state.selectedIds.includes(item.id) || state.selectedId === item.id;
+          const selected = selectedIds.has(item.id) || state.selectedId === item.id;
           const status = getNodeStatus(item, state.items, index);
           const localTopology = item.itemType === 'pipe' ? pipePorts(item).map(side => {
             const neighbor = getNeighbor(item, side, index);
             return neighbor ? `${side}:${neighbor.id}:${neighbor.state.pipeType}:${neighbor.state.pipeRoute}:${neighbor.rotation}` : `${side}:empty`;
           }).join(',') : '';
-          const signature = JSON.stringify(item) + selected + status.label + status.detail + localTopology;
+          const signature = getNodeVisualStateSignature(item) + '|' + item.x + '|' + item.y + '|' + item.rotation + '|' + Number(selected) + '|' + status.tone + '|' + status.label + '|' + status.detail + '|' + localTopology;
           const cached = graphicsById.get(item.id);
           const graphic = cached?.graphic ?? new Graphics();
           if (cached?.signature === signature) { graphic.visible = true; continue; }
@@ -244,14 +251,15 @@ export default function PixiViewport() {
             id: `preview-${index}`, itemType: 'pipe', x: entry.x, y: entry.y, rotation: 0,
             state: { pipeType: entry.pipeType, pipeRoute: entry.pipeRoute },
           }));
-          const previewIndex = buildSpatialIndex([...state.items, ...previewItems]);
+          const previewItemsWithState = [...state.items, ...previewItems];
+          const previewIndex = buildSpatialIndex(previewItemsWithState);
           for (const item of previewItems) {
             const ghost = new Graphics();
             const previewColor = item.state.pipeType === 'item' ? 0x2684d9 : 0x8b5cf6;
             ghost.roundRect(2, 2, TILE_SIZE - 4, TILE_SIZE - 4, 7)
               .fill({ color: previewColor, alpha: 0.12 })
               .stroke({ color: previewColor, alpha: 0.35, width: 1.5 });
-            drawPipe(ghost, item, [...state.items, ...previewItems], false, animationPhase, false, previewIndex);
+            drawPipe(ghost, item, previewItemsWithState, false, animationPhase, false, previewIndex);
             ghost.alpha = 0.42;
             previewLayer.addChild(ghost);
           }

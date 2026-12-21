@@ -86,39 +86,57 @@ export interface PipeDestinationRoute {
  * Tee and cross junctions may branch from the entry port to every other open port.
  */
 export function findPipeRoutes(source: PlacedItem, items: PlacedItem[], pipeType: string, index = buildSpatialIndex(items)): PipeDestinationRoute[] {
-  const queue: Array<{ pipe: PlacedItem; entry: Direction; segments: PlacedItem[] }> = [];
-  const visited = new Set<string>();
+  const queue: Array<{ pipe: PlacedItem; entry: Direction; key: string }> = [];
+  const discovered = new Set<string>();
+  const previous = new Map<string, string | null>();
+  const pipesByKey = new Map<string, PlacedItem>();
   const destinations = new Map<string, PipeDestinationRoute>();
+
+  const enqueue = (pipe: PlacedItem, entry: Direction, parent: string | null) => {
+    const key = pipe.id + ':' + entry;
+    if (discovered.has(key)) return;
+    discovered.add(key);
+    previous.set(key, parent);
+    pipesByKey.set(key, pipe);
+    queue.push({ pipe, entry, key });
+  };
+  const buildSegments = (key: string) => {
+    const segments: PlacedItem[] = [];
+    let cursor: string | null = key;
+    while (cursor) {
+      const pipe = pipesByKey.get(cursor);
+      if (pipe) segments.push(pipe);
+      cursor = previous.get(cursor) ?? null;
+    }
+    segments.reverse();
+    return segments;
+  };
 
   for (const side of [0, 1, 2, 3] as Direction[]) {
     const neighbor = getNeighbor(source, side, index);
     const entry = ((side + 2) % 4) as Direction;
     if (neighbor?.itemType === 'pipe' && neighbor.state.pipeType === pipeType && pipePorts(neighbor).includes(entry)) {
-      queue.push({ pipe: neighbor, entry, segments: [neighbor] });
+      enqueue(neighbor, entry, null);
     }
   }
 
   let cursor = 0;
   while (cursor < queue.length) {
     const current = queue[cursor++];
-    const visitKey = current.pipe.id + ':' + current.entry;
-    if (visited.has(visitKey)) continue;
-    visited.add(visitKey);
 
     for (const exit of pipeExitsFrom(current.pipe, current.entry)) {
       const neighbor = getNeighbor(current.pipe, exit, index);
       if (!neighbor) continue;
       if (neighbor.itemType === 'storage' || neighbor.itemType === 'collector') {
         if (!destinations.has(neighbor.id)) {
-          destinations.set(neighbor.id, { target: neighbor, segments: current.segments });
+          destinations.set(neighbor.id, { target: neighbor, segments: buildSegments(current.key) });
         }
         continue;
       }
       if (neighbor.itemType !== 'pipe' || neighbor.state.pipeType !== pipeType) continue;
       const nextEntry = ((exit + 2) % 4) as Direction;
       if (!pipePorts(neighbor).includes(nextEntry)) continue;
-      const nextKey = neighbor.id + ':' + nextEntry;
-      if (!visited.has(nextKey)) queue.push({ pipe: neighbor, entry: nextEntry, segments: [...current.segments, neighbor] });
+      enqueue(neighbor, nextEntry, current.key);
     }
   }
   return [...destinations.values()];

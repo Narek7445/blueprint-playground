@@ -1,0 +1,19 @@
+import type { PlacedItem } from '../engine/types';
+import { getCurrencyTotal } from '../engine/currency';
+
+/** State fields that actually affect a node's static Pixi drawing. */
+export function getNodeVisualStateSignature(item: PlacedItem): string {
+  const state = item.state;
+  switch (item.itemType) {
+    case 'switch':
+      return state.enabled === true ? 'enabled' : 'disabled';
+    case 'pipe':
+      return String(state.pipeType ?? 'energy') + ':' + String(state.pipeRoute ?? 'left-right');
+    case 'storage':
+      return String(getCurrencyTotal(state)) + ':' + String(Math.max(1, Number(state.capacity) || 1000));
+    case 'battery':
+      return String(Math.max(0, Number(state.energy) || 0)) + ':' + String(Math.max(0, Number(state.capacity) || 0));
+    default:
+      return '';
+  }
+}
