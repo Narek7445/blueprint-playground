@@ -6,7 +6,7 @@ import { buildSpatialIndex, getCachedSpatialIndex, getAt, getAdjacentItems, getN
 import { getCurrencyAmounts } from '../engine/currency';
 
 interface EditorState {
-  items: PlacedItem[]; bits: number; currencyBalances: Record<string, number>; pipePreview: Cell[]; setPipePreview: (cells: Cell[]) => void; selectedId: string | null; selectedIds: string[]; activeTool: 'place' | 'select'; activeItemId: ItemId;
+  items: PlacedItem[]; canUndo: boolean; canRedo: boolean; undo: () => void; redo: () => void; bits: number; currencyBalances: Record<string, number>; pipePreview: Cell[]; setPipePreview: (cells: Cell[]) => void; selectedId: string | null; selectedIds: string[]; activeTool: 'place' | 'select'; activeItemId: ItemId;
   camera: { x: number; y: number; zoom: number };
   placeItem: (x: number, y: number) => void; placePipePath: (cells: Cell[]) => void; selectAt: (x: number, y: number) => void;
   toggleSelectionAt: (x: number, y: number, additive?: boolean) => void;
@@ -17,13 +17,43 @@ interface EditorState {
   setCamera: (camera: Partial<EditorState['camera']>) => void; clearSelection: () => void;
 }
 let nextId = 1;
-export const useEditorStore = create<EditorState>((set, get) => ({
-  items: [], bits: 0, currencyBalances: { bits: 0 }, pipePreview: [], setPipePreview: cells => set({ pipePreview: cells }), selectedId: null, selectedIds: [], activeTool: 'place', activeItemId: 'switch', camera: { x: 0, y: 0, zoom: 1 },
+interface EditorSnapshot { items: PlacedItem[]; bits: number; currencyBalances: Record<string, number> }
+const undoStack: EditorSnapshot[] = [];
+const redoStack: EditorSnapshot[] = [];
+const HISTORY_LIMIT = 100;
+const snapshot = (state: EditorState): EditorSnapshot => ({
+  items: state.items, bits: state.bits, currencyBalances: state.currencyBalances,
+});
+export const useEditorStore = create<EditorState>((set, get) => {
+  const edit = (updater: (state: EditorState) => Partial<EditorState> | EditorState) => {
+    const before = get();
+    const next = updater(before);
+    if (next === before || (next.items === before.items && next.bits === before.bits && next.currencyBalances === before.currencyBalances)) return;
+    undoStack.push(snapshot(before));
+    if (undoStack.length > HISTORY_LIMIT) undoStack.shift();
+    redoStack.length = 0;
+    set({ ...next, canUndo: true, canRedo: false });
+  };
+  return ({
+  items: [], canUndo: false, canRedo: false,
+  undo: () => {
+    const previous = undoStack.pop();
+    if (!previous) return;
+    redoStack.push(snapshot(get()));
+    set({ ...previous, selectedId: null, selectedIds: [], canUndo: undoStack.length > 0, canRedo: true });
+  },
+  redo: () => {
+    const next = redoStack.pop();
+    if (!next) return;
+    undoStack.push(snapshot(get()));
+    set({ ...next, selectedId: null, selectedIds: [], canUndo: true, canRedo: redoStack.length > 0 });
+  },
+  bits: 0, currencyBalances: { bits: 0 }, pipePreview: [], setPipePreview: cells => set({ pipePreview: cells }), selectedId: null, selectedIds: [], activeTool: 'place', activeItemId: 'switch', camera: { x: 0, y: 0, zoom: 1 },
   placeItem: (x, y) => {
     const { activeItemId, items } = get(); const def = getItem(activeItemId);
     if (!def || getAt(getCachedSpatialIndex(items), x, y)) return;
     const item: PlacedItem = { id: `item-${nextId++}`, itemType: activeItemId, x, y, rotation: 0, state: { ...def.defaults } };
-    set({ items: [...items, def.behavior?.onPlace?.(item) ?? item], selectedId: item.id, selectedIds: [item.id] });
+    edit(() => ({ items: [...items, def.behavior?.onPlace?.(item) ?? item], selectedId: item.id, selectedIds: [item.id] }));
   },
   placePipePath: cells => {
     const { items, activeItemId } = get();
@@ -35,7 +65,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       id: `item-${nextId++}`, itemType: 'pipe', x: entry.x, y: entry.y, rotation: 0,
       state: { ...(definition?.defaults ?? { pipeType: 'energy' }), pipeType: entry.pipeType, pipeRoute: entry.pipeRoute },
     }));
-    set({ items: [...items, ...created], selectedId: created[created.length - 1].id, selectedIds: [created[created.length - 1].id] });
+    edit(() => ({ items: [...items, ...created], selectedId: created[created.length - 1].id, selectedIds: [created[created.length - 1].id] }));
   },
   selectAt: (x, y) => { const found = getAt(getCachedSpatialIndex(get().items), x, y); const ids = found ? [found.id] : []; set({ selectedIds: ids, selectedId: ids[0] ?? null }); },
   toggleSelectionAt: (x, y, additive = false) => {
@@ -58,12 +88,12 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const found = getAt(getCachedSpatialIndex(get().items), x, y);
     if (!found) { set({ selectedId: null, selectedIds: [] }); return; }
     if (found.itemType !== 'switch') { set({ selectedId: found.id, selectedIds: [found.id] }); return; }
-    set(state => ({ selectedId: found.id, selectedIds: [found.id], items: state.items.map(item => item.id !== found.id ? item : {
+    edit(state => ({ selectedId: found.id, selectedIds: [found.id], items: state.items.map(item => item.id !== found.id ? item : {
       ...item, state: { ...item.state, enabled: item.state.enabled !== true, value: item.state.enabled === true ? 0 : 1 },
     }) }));
   },
-  deleteSelected: () => { const ids = new Set(get().selectedIds.length ? get().selectedIds : get().selectedId ? [get().selectedId!] : []); if (ids.size) set({ items: get().items.filter(item => !ids.has(item.id)), selectedId: null, selectedIds: [] }); },
-  cycleSelectedPipeType: () => set(state => {
+  deleteSelected: () => { const ids = new Set(get().selectedIds.length ? get().selectedIds : get().selectedId ? [get().selectedId!] : []); if (ids.size) edit(() => ({ items: get().items.filter(item => !ids.has(item.id)), selectedId: null, selectedIds: [] })); },
+  cycleSelectedPipeType: () => edit(state => {
     const selected = new Set(state.selectedIds.length ? state.selectedIds : state.selectedId ? [state.selectedId] : []);
     if (!selected.size) return state;
     let changed = false;
@@ -77,10 +107,10 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     });
     return changed ? { items } : state;
   }),
-  rotateSelected: () => set(state => ({ items: state.items.map(item => !(state.selectedIds.length ? state.selectedIds : [state.selectedId]).includes(item.id) ? item : {
+  rotateSelected: () => edit(state => ({ items: state.items.map(item => !(state.selectedIds.length ? state.selectedIds : [state.selectedId]).includes(item.id) ? item : {
     ...(getItem(item.itemType)?.behavior?.onRotate?.(item) ?? item), rotation: ((item.rotation + 1) % 4) as Direction,
   }) })),
-  updateSelectedState: patch => set(state => ({ items: state.items.map(item => {
+  updateSelectedState: patch => edit(state => ({ items: state.items.map(item => {
     if (!(state.selectedIds.length ? state.selectedIds : [state.selectedId]).includes(item.id)) return item;
     const nextState = { ...item.state, ...patch };
     if (item.itemType === 'switch' && typeof patch.enabled === 'boolean') nextState.value = patch.enabled ? 1 : 0;
@@ -106,7 +136,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     }
     return { ...item, state: nextState };
   }) })),
-  collectFromNode: id => set(state => {
+  collectFromNode: id => edit(state => {
     const target = state.items.find(item => item.id === id && item.itemType === 'collector');
     if (!target) return state;
     const currencies = getCurrencyAmounts(target.state);
@@ -364,4 +394,5 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   setTool: activeTool => set({ activeTool }),
   setCamera: camera => set(state => ({ camera: { ...state.camera, ...camera } })),
   clearSelection: () => set({ selectedId: null, selectedIds: [] }),
-}));
+  });
+});

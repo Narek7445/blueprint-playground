@@ -96,3 +96,42 @@ describe('simulation integration', () => {
   });
 
 });
+
+
+describe('editor history', () => {
+  beforeEach(() => {
+    while (useEditorStore.getState().canUndo) useEditorStore.getState().undo();
+    while (useEditorStore.getState().canRedo) useEditorStore.getState().redo();
+    useEditorStore.setState({ items: [], bits: 0, currencyBalances: { bits: 0 }, selectedId: null, selectedIds: [] });
+  });
+
+  it('undoes and redoes placement without recording simulation ticks', () => {
+    useEditorStore.getState().setActiveItem('switch');
+    useEditorStore.getState().placeItem(3, 4);
+    const placed = useEditorStore.getState().items[0];
+    expect(useEditorStore.getState().canUndo).toBe(true);
+    useEditorStore.getState().advanceEnergy(0.1);
+    useEditorStore.getState().undo();
+    expect(useEditorStore.getState().items).toHaveLength(0);
+    expect(useEditorStore.getState().canRedo).toBe(true);
+    useEditorStore.getState().redo();
+    expect(useEditorStore.getState().items[0]).toEqual(placed);
+    expect(useEditorStore.getState().canRedo).toBe(false);
+  });
+
+  it('records an entire pipe stroke as one undo step', () => {
+    useEditorStore.getState().setActiveItem('pipe');
+    useEditorStore.getState().placePipePath([{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 }]);
+    expect(useEditorStore.getState().items.length).toBeGreaterThan(0);
+    useEditorStore.getState().undo();
+    expect(useEditorStore.getState().items).toHaveLength(0);
+  });
+
+  it('clears redo history after a new edit', () => {
+    useEditorStore.getState().setActiveItem('switch');
+    useEditorStore.getState().placeItem(0, 0);
+    useEditorStore.getState().undo();
+    useEditorStore.getState().placeItem(1, 0);
+    expect(useEditorStore.getState().canRedo).toBe(false);
+  });
+});

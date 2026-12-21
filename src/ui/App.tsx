@@ -16,6 +16,10 @@ export default function App() {
   const camera = useEditorStore(s => s.camera);
   const setCamera = useEditorStore(s => s.setCamera);
   const activeTool = useEditorStore(s => s.activeTool);
+  const canUndo = useEditorStore(s => s.canUndo);
+  const canRedo = useEditorStore(s => s.canRedo);
+  const undo = useEditorStore(s => s.undo);
+  const redo = useEditorStore(s => s.redo);
   const placeItem = useEditorStore(s => s.placeItem);
   const toggleSelectionAt = useEditorStore(s => s.toggleSelectionAt);
   const selectAt = useEditorStore(s => s.selectAt);
@@ -50,7 +54,9 @@ export default function App() {
           return;
         }
       }
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement || (e.target instanceof HTMLElement && e.target.isContentEditable)) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
       if (e.code === 'Digit1' || e.code === 'Numpad1') useEditorStore.getState().setTool('select');
       if (e.key === 'Delete' || e.key === 'Backspace') useEditorStore.getState().deleteSelected();
       if (e.key === 'Escape') clearSelection();
@@ -60,7 +66,7 @@ export default function App() {
     const up = (e: KeyboardEvent) => { if (e.code === 'Space') document.body.classList.remove('space-pan'); };
     window.addEventListener('keydown', down); window.addEventListener('keyup', up);
     return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); document.body.classList.remove('space-pan'); };
-  }, [clearSelection]);
+  }, [clearSelection, redo, undo]);
   useEffect(() => {
     const fixedStep = 0.1;
     const maxCatchUpSteps = 5;
@@ -169,7 +175,7 @@ export default function App() {
   };
   const activeName = getItems().find(i => i.id === activeItemId)?.name ?? 'Item';
   return <main className="app-shell">
-    <header className="topbar"><div className="brand-mark">BP</div><div className="brand-copy"><strong>Blueprint Playground</strong><span>LOGIC SANDBOX</span></div><div className="topbar-spacer" /><div className="currency-balances" aria-label="Currency balances">{Object.entries(currencyBalances).filter(([, amount]) => amount > 0 || true).map(([currency, amount]) => <div className="currency-chip" title={currency} key={currency}>{currency === 'bits' ? <CurrencyIcon className="currency-icon" /> : <span className="currency-code">{currency.slice(0, 3).toUpperCase()}</span>}<strong>{formatNumber(Math.floor(amount))}</strong></div>)}</div><div className="status-chip"><span />{formatNumber(itemsCount)} OBJECTS</div><button className="top-action" onClick={() => setCamera({ x: 0, y: 0, zoom: 1 })}>Reset view</button></header>
+    <header className="topbar"><div className="brand-mark">BP</div><div className="brand-copy"><strong>Blueprint Playground</strong><span>LOGIC SANDBOX</span></div><div className="topbar-spacer" /><div className="currency-balances" aria-label="Currency balances">{Object.entries(currencyBalances).filter(([, amount]) => amount > 0 || true).map(([currency, amount]) => <div className="currency-chip" title={currency} key={currency}>{currency === 'bits' ? <CurrencyIcon className="currency-icon" /> : <span className="currency-code">{currency.slice(0, 3).toUpperCase()}</span>}<strong>{formatNumber(Math.floor(amount))}</strong></div>)}</div><div className="status-chip"><span />{formatNumber(itemsCount)} OBJECTS</div><div className="history-actions" aria-label="Edit history"><button className="top-action history-action" onClick={undo} disabled={!canUndo} title="Undo (Ctrl+Z)" aria-label="Undo"><span aria-hidden="true">↶</span> Undo <kbd>Ctrl Z</kbd></button><button className="top-action history-action" onClick={redo} disabled={!canRedo} title="Redo (Ctrl+Y or Ctrl+Shift+Z)" aria-label="Redo"><span aria-hidden="true">↷</span> Redo <kbd>Ctrl Y</kbd></button></div><button className="top-action" onClick={() => setCamera({ x: 0, y: 0, zoom: 1 })}>Reset view</button></header>
     <div className="workspace"><section className="canvas-area">
       <div className="canvas-toolbar"><span>{activeTool === 'place' ? activeItemId === 'pipe' ? 'PIPE · HOLD + DRAG TO DRAW' : 'PLACE · ' + activeName : 'SELECT · SHIFT + DRAG TO MULTI-SELECT'}</span><span>{Math.round(camera.zoom * 100)}% ZOOM</span></div>
       <div className="canvas-interaction" ref={hostRef} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={finishPipePath} onPointerCancel={() => { pipePath.current = null; setPipePreview([]); drag.current = null; marqueeRef.current = null; setMarquee(null); }} onDoubleClick={onNodeDoubleClick} onWheel={onWheel}
