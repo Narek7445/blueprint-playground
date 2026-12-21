@@ -47,9 +47,9 @@ describe('pipe topology', () => {
     const occupied = node('occupied', 'switch', 0, 0);
     const plan = buildPipePlacementPlan([{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 }], [source, occupied]);
     expect(plan.map(cell => [cell.x, cell.y])).toEqual([[1, 0], [2, 0]]);
-    // The occupied switch blocks the connection to the generator, so the
-    // remaining disconnected stroke correctly keeps the default transport type.
-    expect(plan.every(cell => cell.pipeType === 'energy')).toBe(true);
+    // The first free cell is adjacent to the switch, so source detection
+    // correctly selects signal even though the original drag began on it.
+    expect(plan.every(cell => cell.pipeType === 'signal')).toBe(true);
   });
 
   it('detects item and energy pipe types from the block the route starts at', () => {

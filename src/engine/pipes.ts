@@ -237,7 +237,7 @@ export function calculateSignalLevels(items: PlacedItem[], index = buildSpatialI
     for (const side of [0, 1, 2, 3] as Direction[]) {
       const pipe = getNeighbor(source, side, index);
       const entry = ((side + 2) % 4) as Direction;
-      if (pipe?.itemType === 'pipe' && pipe.state.pipeType === 'signal' && pipePorts(pipe).includes(entry)) {
+      if (pipe?.itemType === 'pipe' && pipe.state.pipeType === 'signal' && pipeExitsFrom(pipe, entry).length > 0) {
         enqueue(pipe, entry, Math.max(0, output - 1));
       }
     }
@@ -251,7 +251,7 @@ export function calculateSignalLevels(items: PlacedItem[], index = buildSpatialI
     for (const exit of pipeExitsFrom(current.pipe, current.entry)) {
       const next = getNeighbor(current.pipe, exit, index);
       const nextEntry = ((exit + 2) % 4) as Direction;
-      if (next?.itemType === 'pipe' && next.state.pipeType === 'signal' && pipePorts(next).includes(nextEntry)) {
+      if (next?.itemType === 'pipe' && next.state.pipeType === 'signal' && pipeExitsFrom(next, nextEntry).length > 0) {
         enqueue(next, nextEntry, nextLevel);
       }
     }
