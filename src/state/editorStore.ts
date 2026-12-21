@@ -92,6 +92,11 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       nextState.capacity = capacity; if (item.itemType === 'energy-generator') nextState.generationSpeed = Math.max(0, Number(nextState.generationSpeed) || 0);
       nextState.energy = Math.min(capacity, Math.max(0, Number(nextState.energy) || 0));
     }
+    if (item.itemType === 'storage') {
+      const capacity = Math.max(0, Number(nextState.capacity) || 0);
+      nextState.capacity = capacity;
+      nextState.bitAmount = Math.min(capacity, Math.max(0, Number(nextState.bitAmount) || 0));
+    }
     return { ...item, state: nextState };
   }) })),
   collectFromNode: id => set(state => {
@@ -227,8 +232,9 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       // Item pipes form directed paths. Currency moves from a Bit Generator's buffer
       // through each pipe segment into the first Storage or Collector at the output.
       const itemPipes = items.filter(item => item.itemType === 'pipe' && item.state.pipeType === 'item');
-      for (const generator of items.filter(item => item.itemType === 'bit-generator')) {
-        let available = Math.max(0, Number(generator.state.bitBuffer) || 0);
+      for (const generator of items.filter(item => item.itemType === 'bit-generator' || item.itemType === 'storage')) {
+        const bufferKey = generator.itemType === 'bit-generator' ? 'bitBuffer' : 'bitAmount';
+        let available = Math.max(0, Number(generator.state[bufferKey]) || 0);
         if (available <= 0) continue;
         const firstPipes = itemPipes.filter(pipe => {
           const sides = pipeRouteSides(pipe);
@@ -250,7 +256,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
             const currentId: string = current.id;
             const neighbor: PlacedItem | undefined = items.find(candidate => candidate.id !== currentId && candidate.x === nextX && candidate.y === nextY);
             if (!neighbor) break;
-            if (neighbor.itemType === 'storage' || neighbor.itemType === 'collector') { target = neighbor; break; }
+            if (neighbor.itemType === 'storage' || neighbor.itemType === 'collector') { if (neighbor.id !== generator.id) target = neighbor; break; }
             if (neighbor.itemType !== 'pipe' || neighbor.state.pipeType !== 'item') break;
             const nextSides = pipeRouteSides(neighbor);
             if (!nextSides || nextSides.from !== ((sides.to + 2) % 4)) break;
@@ -262,7 +268,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
           const storedTarget = Math.max(0, Number(target.state.bitAmount) || 0);
           const moved = Math.min(available, throughput, Math.max(0, capacity - storedTarget));
           if (moved <= 0) continue;
-          generator.state.bitBuffer = available - moved;
+          generator.state[bufferKey] = available - moved;
           target.state.bitAmount = storedTarget + moved;
           available -= moved;
           changed = true;
