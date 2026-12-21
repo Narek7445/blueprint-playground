@@ -305,9 +305,13 @@ export const useEditorStore = create<EditorState>((set, get) => {
         const freeSpace = Math.max(0, wholeCapacity - wholeStored);
         if (freeSpace <= 0) continue;
         const progress = Math.min(0.999999, Math.max(0, Number(bitGenerator.state.bitProgress) || 0));
-        const adjacent = getAdjacentItems(bitGenerator, spatialIndex).map(entry => entry.item);
+        const adjacentEntries = getAdjacentItems(bitGenerator, spatialIndex);
+        const adjacent = adjacentEntries.map(entry => entry.item);
         const hasEnabledSwitch = adjacent.some(candidate => candidate.itemType === 'switch' && candidate.state.enabled === true);
-        if (!hasEnabledSwitch) continue;
+        const hasSignalInput = adjacentEntries.some(({ side, item: candidate }) =>
+          candidate.itemType === 'pipe' && candidate.state.pipeType === 'signal' &&
+          Number(candidate.state.signalLevel) > 0 && pipePorts(candidate).includes(((side + 2) % 4) as Direction));
+        if (!hasEnabledSwitch && !hasSignalInput) continue;
         const sourceIds = new Set(adjacent.filter(candidate =>
           candidate.itemType === 'energy-generator' || candidate.itemType === 'battery',
         ).map(candidate => candidate.id));

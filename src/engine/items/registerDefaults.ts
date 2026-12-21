@@ -54,7 +54,7 @@ registerItem({
 
 registerItem({
   id: 'bit-generator', name: 'Bit Generator',
-  description: 'Generates 1 currency unit per second by consuming 30 energy per second while next to an enabled switch and an energy source.',
+  description: 'Generates 1 bit per second using 30 energy per second while receiving a signal from an enabled adjacent Switch or a signal pipe with a level above zero, and connected to an energy source.',
   category: 'Production', color: 0xd69a32, visual: { surface: 0xfff4dc, border: 0xc58a25, accent: 0xd69a32 }, footprint: { width: 1, height: 1 }, defaults: { bitCapacity: 25, bitBuffer: 0 },
   behavior: { getHoverProperties: item => [
     { label: 'Production', value: '1 bit / sec' },

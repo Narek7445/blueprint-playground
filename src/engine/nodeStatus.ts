@@ -71,11 +71,15 @@ export function getNodeStatus(item: PlacedItem, items: PlacedItem[], index: Spat
   }
   if (item.itemType === 'bit-generator') {
     const capacity = Math.max(0, Number(item.state.bitCapacity ?? 25) || 0), stored = Math.max(0, Number(item.state.bitBuffer) || 0);
-    const hasSwitch = getAdjacentItems(item, index).some(({ item: other }) => other.itemType === 'switch' && other.state.enabled === true);
+    const adjacent = getAdjacentItems(item, index);
+    const hasSwitch = adjacent.some(({ item: other }) => other.itemType === 'switch' && other.state.enabled === true);
+    const hasSignalInput = adjacent.some(({ side, item: other }) =>
+      other.itemType === 'pipe' && other.state.pipeType === 'signal' && Number(other.state.signalLevel) > 0 &&
+      pipePorts(other).includes(((side + 2) % 4) as Direction));
     const hasEnergy = bitGeneratorHasEnergy(item, index);
     const hasOutput = getAdjacentItems(item, index).some(({ item: other }) => other.itemType === 'pipe' && other.state.pipeType === 'item');
     if (capacity > 0 && stored >= capacity) return { label: 'BUFFER FULL', detail: 'Production is paused until bits are transferred out.', tone: 'attention' };
-    if (!hasSwitch) return { label: 'WAITING FOR SIGNAL', detail: 'Connect an enabled Switch to provide signal 1.', tone: 'idle' };
+    if (!hasSwitch && !hasSignalInput) return { label: 'WAITING FOR SIGNAL', detail: 'Connect an enabled Switch or a signal pipe carrying a level above zero.', tone: 'idle' };
     if (!hasEnergy) return { label: 'NO ENERGY', detail: 'Connect an energy source with available energy.', tone: 'attention' };
     return { label: 'PRODUCING', detail: hasOutput ? 'Signal and energy requirements are satisfied; bits can be exported.' : 'Producing into the internal buffer. Add an item pipe to export bits.', tone: 'active' };
   }

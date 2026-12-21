@@ -24,6 +24,18 @@ describe('simulation integration', () => {
     expect(result.find(item => item.id === 'junction')?.state.flowing).toBe(true);
   });
 
+
+  it('produces when receiving a positive signal through a signal pipe without an adjacent switch', () => {
+    const generator = make('bit-generator', 'bit-generator', 0, 0, { bitCapacity: 25, bitBuffer: 0 });
+    const signalPipe = make('signal-pipe', 'pipe', 1, 0, { pipeType: 'signal', pipeRoute: 'left-right', signalLevel: 2 });
+    const energySource = make('energy-source', 'energy-generator', 0, 1, { generationSpeed: 0, capacity: 100, energy: 30 });
+    useEditorStore.setState({ items: [generator, signalPipe, energySource] });
+    useEditorStore.getState().advanceEnergy(1);
+    const result = useEditorStore.getState().items;
+    expect(result.find(item => item.id === 'bit-generator')?.state.bitBuffer).toBe(1);
+    expect(result.find(item => item.id === 'energy-source')?.state.energy).toBe(0);
+  });
+
   it('respects storage capacity when transporting currency', () => {
     const source = make('source', 'bit-generator', -1, 0, { bitCapacity: 25, bitBuffer: 10 });
     const pipe = make('pipe', 'pipe', 0, 0, { pipeType: 'item', pipeRoute: 'left-right', transferRate: 10 });
