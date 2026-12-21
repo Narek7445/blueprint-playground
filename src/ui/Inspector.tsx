@@ -26,7 +26,7 @@ export default function Inspector() {
         {commonTypes && item.itemType === 'pipe' ? <>
           <label className="setting-field"><span>Transport type</span><select className="pipe-type-select" value={String(item.state.pipeType ?? 'energy')} onChange={event => update({ pipeType: event.target.value })}><option value="energy">Energy</option><option value="item">Items</option></select></label>
           <label className="setting-field"><span>Flow route</span><select className="pipe-type-select" value={String(item.state.pipeRoute ?? 'left-right')} onChange={event => update({ pipeRoute: event.target.value })}>{PIPE_ROUTE_OPTIONS.map(route => <option key={route.value} value={route.value}>{route.label}</option>)}</select></label>
-          <NumberSetting label="Transfer speed" value={Number(item.state.transferRate ?? 10)} suffix="E / SEC" onChange={transferRate => update({ transferRate })} />
+          <NumberSetting label="Transfer speed" value={Number(item.state.transferRate ?? 10)} suffix={item.state.pipeType === "item" ? "ITEMS / SEC" : "E / SEC"} onChange={transferRate => update({ transferRate })} />
         </> : null}
         {commonTypes && item.itemType === 'energy-generator' ? <>
           <NumberSetting label="Generation speed" value={Number(item.state.generationSpeed)} suffix="E / SEC" onChange={generationSpeed => update({ generationSpeed })} />
@@ -82,16 +82,16 @@ export default function Inspector() {
         return <>
           <div className="property"><span>Production</span><strong className="currency-production">1 <CurrencyIcon /> / SEC</strong></div>
           <div className="property"><span>Energy cost</span><strong>30 E / SEC</strong></div>
-          <div className="energy-readout"><div><span>INTERNAL BIT BUFFER</span><strong>{formatNumber(bitBuffer)} <small>/ {formatNumber(bitCapacity)}</small></strong></div><div className="energy-track"><span style={{ width: fillPercent + '%', background: '#d69a32' }} /></div></div>
+          <div className="energy-readout"><div><span>INTERNAL CURRENCY BUFFER</span><strong>{formatNumber(bitBuffer)} <small>/ {formatNumber(bitCapacity)}</small></strong></div><div className="energy-track"><span style={{ width: fillPercent + '%', background: '#d69a32' }} /></div></div>
           <div className="property"><span>Switch</span><strong>{switchReady ? 'ENABLED' : 'NOT CONNECTED'}</strong></div>
           <div className="property"><span>Output</span><strong>{outputConnected ? 'ITEM PIPE READY' : 'NO ITEM PIPE'}</strong></div>
           <div className="property"><span>Status</span><strong className={active ? 'production-active' : ''}>{full ? 'BUFFER FULL' : active ? 'PRODUCING' : 'IDLE'}</strong></div>
-          <div className="inspector-note">Production stops when the 25-bit buffer is full. Connect an item pipe to move bits into Storage or a Collector.</div>
+          <div className="inspector-note">Production stops when the 25-unit buffer is full. Connect an item pipe to move bits into Storage or a Collector.</div>
         </>;
       })()}
     </Section> : null}
     {item.itemType === 'storage' ? <Section title="STORAGE">
-      <NumberSetting label="Storage capacity" value={capacity || 1000} suffix="BITS" onChange={nextCapacity => update({ capacity: nextCapacity })} />
+      <NumberSetting label="Storage capacity" value={capacity || 1000} suffix="UNITS" onChange={nextCapacity => update({ capacity: nextCapacity })} />
       <div className="energy-readout"><div><span>STORED CURRENCY</span><strong className="currency-production">{formatNumber(Number(item.state.bitAmount) || 0)} <CurrencyIcon /> <small>/ {formatNumber(capacity || 1000)}</small></strong></div><div className="energy-track"><span style={{ width: Math.min(100, (Number(item.state.bitAmount) || 0) / Math.max(1, capacity || 1000) * 100) + '%', background: '#3287c9' }} /></div></div>
       <div className="inspector-note">Receives bits from item pipes and stores them until transported onward.</div>
     </Section> : null}
