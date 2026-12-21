@@ -3,7 +3,7 @@ import { getItem } from '../engine/registry';
 import type { Cell, Direction, ItemId, ItemState, PlacedItem } from '../engine/types';
 
 interface EditorState {
-  items: PlacedItem[]; selectedId: string | null; selectedIds: string[]; activeTool: 'place' | 'select'; activeItemId: ItemId;
+  items: PlacedItem[]; pipePreview: Cell[]; setPipePreview: (cells: Cell[]) => void; selectedId: string | null; selectedIds: string[]; activeTool: 'place' | 'select'; activeItemId: ItemId;
   camera: { x: number; y: number; zoom: number };
   placeItem: (x: number, y: number) => void; placePipePath: (cells: Cell[]) => void; selectAt: (x: number, y: number) => void;
   toggleSelectionAt: (x: number, y: number, additive?: boolean) => void;
@@ -15,7 +15,7 @@ interface EditorState {
 }
 let nextId = 1;
 export const useEditorStore = create<EditorState>((set, get) => ({
-  items: [], selectedId: null, selectedIds: [], activeTool: 'place', activeItemId: 'switch', camera: { x: 0, y: 0, zoom: 1 },
+  items: [], pipePreview: [], setPipePreview: cells => set({ pipePreview: cells }), selectedId: null, selectedIds: [], activeTool: 'place', activeItemId: 'switch', camera: { x: 0, y: 0, zoom: 1 },
   placeItem: (x, y) => {
     const { activeItemId, items } = get(); const def = getItem(activeItemId);
     if (!def || items.some(item => item.x === x && item.y === y)) return;

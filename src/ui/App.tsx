@@ -21,6 +21,7 @@ export default function App() {
   const selectedCount = useEditorStore(s => s.selectedIds.length);
   const activeItemId = useEditorStore(s => s.activeItemId);
   const placePipePath = useEditorStore(s => s.placePipePath);
+  const setPipePreview = useEditorStore(s => s.setPipePreview);
   const pipePath = useRef<Cell[] | null>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; cx: number; cy: number } | null>(null);
@@ -61,6 +62,7 @@ export default function App() {
     if (activeTool === 'select') { toggleSelectionAt(c.x, c.y, e.shiftKey); return; }
     if (activeItemId === 'pipe') {
       pipePath.current = [{ x: c.x, y: c.y }];
+      setPipePreview(pipePath.current);
       e.currentTarget.setPointerCapture(e.pointerId);
       return;
     }
@@ -80,10 +82,12 @@ export default function App() {
     const sx = Math.sign(dx), sy = Math.sign(dy);
     for (let i = 0; i < Math.abs(dx); i++) append(current.x + sx, current.y);
     for (let i = 0; i < Math.abs(dy); i++) append(current.x, current.y + sy);
+    setPipePreview([...path]);
   };
   const finishPipePath = () => {
     if (pipePath.current?.length) placePipePath(pipePath.current);
     pipePath.current = null;
+    setPipePreview([]);
     drag.current = null;
   };
   const onWheel = (e: WheelEvent<HTMLDivElement>) => {
@@ -99,7 +103,7 @@ export default function App() {
     <header className="topbar"><div className="brand-mark">BP</div><div className="brand-copy"><strong>Blueprint Playground</strong><span>LOGIC SANDBOX</span></div><div className="topbar-spacer" /><div className="status-chip"><span />{itemsCount} OBJECTS</div><button className="top-action" onClick={() => setCamera({ x: 0, y: 0, zoom: 1 })}>Reset view</button></header>
     <div className="workspace"><section className="canvas-area">
       <div className="canvas-toolbar"><span>{activeTool === 'place' ? activeItemId === 'pipe' ? 'PIPE · HOLD + DRAG TO DRAW' : 'PLACE · ' + activeName : 'SELECT · SHIFT + CLICK TO MULTI-SELECT'}</span><span>{Math.round(camera.zoom * 100)}% ZOOM</span></div>
-      <div className="canvas-interaction" ref={hostRef} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={finishPipePath} onPointerCancel={() => { pipePath.current = null; drag.current = null; }} onWheel={onWheel}
+      <div className="canvas-interaction" ref={hostRef} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={finishPipePath} onPointerCancel={() => { pipePath.current = null; setPipePreview([]); drag.current = null; }} onWheel={onWheel}
         onContextMenu={e => { e.preventDefault(); const c = getCell(e.clientX, e.clientY); selectAt(c.x, c.y); }}>
         <PixiViewport /><div className="canvas-crosshair" />
       </div>

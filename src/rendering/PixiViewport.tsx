@@ -4,7 +4,7 @@ import { getItems } from '../engine/registry';
 import { TILE_SIZE } from '../engine/geometry';
 import { DESIGN } from '../engine/designSystem';
 import { pipePorts, arePipePortsConnected, pipeRouteSides } from '../engine/pipes';
-import type { Direction, PlacedItem } from '../engine/types';
+import type { Cell, Direction, PlacedItem } from '../engine/types';
 import { useEditorStore } from '../state/editorStore';
 
 const SIDE_VECTOR: Record<Direction, { x: number; y: number }> = {
@@ -75,6 +75,37 @@ export default function PixiViewport() {
           }
           graphic.position.set(item.x * TILE_SIZE, item.y * TILE_SIZE);
           graphic.rotation = item.rotation * Math.PI / 2; layer.addChild(graphic);
+        }
+        if (state.activeTool === 'place' && state.activeItemId === 'pipe' && state.pipePreview.length) {
+          const occupied = new Set(state.items.map(item => `${item.x},${item.y}`));
+          const cells = state.pipePreview.filter(cell => !occupied.has(`${cell.x},${cell.y}`));
+          const sideNames = ['top', 'right', 'bottom', 'left'];
+          const directionBetween = (a: Cell, b: Cell): Direction => {
+            if (b.x > a.x) return 1;
+            if (b.x < a.x) return 3;
+            if (b.y > a.y) return 2;
+            return 0;
+          };
+          const previewItems = cells.map((cell, index): PlacedItem => {
+            const previous = cells[index - 1], next = cells[index + 1];
+            const incoming = previous ? directionBetween(cell, previous) : null;
+            const outgoing = next ? directionBetween(cell, next) : null;
+            const from = incoming ?? (outgoing === null ? 3 : ((outgoing + 2) % 4) as Direction);
+            const to = outgoing ?? (incoming === null ? 1 : ((incoming + 2) % 4) as Direction);
+            return {
+              id: `preview-${index}`, itemType: 'pipe', x: cell.x, y: cell.y, rotation: 0,
+              state: { pipeType: 'energy', pipeRoute: `${sideNames[from]}-${sideNames[to]}` },
+            };
+          });
+          for (const item of previewItems) {
+            const ghost = new Graphics();
+            ghost.roundRect(2, 2, TILE_SIZE - 4, TILE_SIZE - 4, 7)
+              .fill({ color: 0x8b5cf6, alpha: 0.12 })
+              .stroke({ color: 0x8b5cf6, alpha: 0.35, width: 1.5 });
+            drawPipe(ghost, item, [...state.items, ...previewItems], false);
+            ghost.alpha = 0.42;
+            layer.addChild(ghost);
+          }
         }
       };
       draw(); unsubscribe = useEditorStore.subscribe(draw);
