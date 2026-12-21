@@ -125,21 +125,42 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   advanceEnergy: deltaSeconds => {
     if (!Number.isFinite(deltaSeconds) || deltaSeconds <= 0) return;
     set(state => {
-      const items = state.items.map(item => ({ ...item, state: { ...item.state } }));
+      const items = state.items.slice();
+      const itemIndexById = new Map(items.map((item, index) => [item.id, index]));
       const byId = new Map(items.map(item => [item.id, item]));
       const spatialIndex = buildSpatialIndex(items);
+      const writableIds = new Set<string>();
+      const ensureWritable = (item: PlacedItem): PlacedItem => {
+        const current = byId.get(item.id) ?? item;
+        if (writableIds.has(item.id)) return current;
+        const writable = { ...current, state: { ...current.state } };
+        writableIds.add(item.id);
+        const position = itemIndexById.get(item.id);
+        if (position !== undefined) items[position] = writable;
+        byId.set(item.id, writable);
+        spatialIndex.set(`${writable.x},${writable.y}`, writable);
+        return writable;
+      };
       let changed = false;
       for (const item of items) {
         const onTick = getItem(item.itemType)?.behavior?.onTick;
-        if (onTick) changed = onTick(item, {
-          deltaSeconds,
-          items,
-          getItem: id => byId.get(id),
-          getAdjacent: target => getAdjacentItems(target, spatialIndex).map(entry => entry.item),
-        }) || changed;
+        if (onTick) {
+          const writable = ensureWritable(item);
+          changed = onTick(writable, {
+            deltaSeconds,
+            items,
+            getItem: id => byId.get(id),
+            getAdjacent: target => getAdjacentItems(target, spatialIndex).map(entry => entry.item),
+          }) || changed;
+        }
       }
-      for (const pipe of items) if (pipe.itemType === 'pipe' && pipe.state.flowing === true) { pipe.state.flowing = false; changed = true; }
-      const markFlow = (segments: PlacedItem[]) => { for (const segment of segments) segment.state.flowing = true; };
+      for (const pipe of items) if (pipe.itemType === 'pipe' && pipe.state.flowing === true) {
+        ensureWritable(pipe).state.flowing = false;
+        changed = true;
+      }
+      const markFlow = (segments: PlacedItem[]) => {
+        for (const segment of segments) ensureWritable(segment).state.flowing = true;
+      };
       const energyPipes: PlacedItem[] = [];
       const bitGenerators: PlacedItem[] = [];
       const itemPipes: PlacedItem[] = [];
@@ -193,8 +214,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       for (const component of components) {
         const devices = attachedDevices(component);
         for (const pipe of component) devicesByPipe.set(pipe.id, devices);
-        const generators = devices.filter(item => item.itemType === 'energy-generator');
-        const batteries = devices.filter(item => item.itemType === 'battery');
+        const generators = devices.filter(item => item.itemType === 'energy-generator').map(ensureWritable);
+        const batteries = devices.filter(item => item.itemType === 'battery').map(ensureWritable);
         // A network's throughput is limited by its slowest pipe segment.
         const minimumTransferRate = component.reduce((minimum, pipe) =>
           Math.min(minimum, Math.max(0, Number(pipe.state.transferRate ?? 10) || 0)), Number.POSITIVE_INFINITY);
@@ -235,7 +256,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         }
       }
       // Bit Generators produce into their own finite buffer. Production pauses when full.
-      for (const bitGenerator of bitGenerators) {
+      for (const bitGeneratorRef of bitGenerators) {
+        const bitGenerator = ensureWritable(bitGeneratorRef);
         const bufferCapacity = Math.max(0, Number(bitGenerator.state.bitCapacity ?? 25) || 0);
         const stored = Math.min(bufferCapacity, Math.max(0, Number(bitGenerator.state.bitBuffer) || 0));
         bitGenerator.state.bitBuffer = stored;
@@ -258,12 +280,13 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         if (!sources.length) continue;
         let energyNeeded = Math.min(1 - progress, freeSpace) * 30;
         let energyConsumed = 0;
-        for (const source of sources) {
+        for (const sourceRef of sources) {
           if (energyNeeded <= 0) break;
+          const source = byId.get(sourceRef.id) ?? sourceRef;
           const available = Math.max(0, Number(source.state.energy) || 0);
           const consumed = Math.min(available, energyNeeded);
           if (consumed <= 0) continue;
-          source.state.energy = available - consumed;
+          ensureWritable(source).state.energy = available - consumed;
           const sourcePipe = adjacent.find(candidate => candidate.itemType === 'pipe' && candidate.state.pipeType === 'energy');
           if (sourcePipe) { const network = componentByPipe.get(sourcePipe.id); if (network) markFlow(network); }
           energyNeeded -= consumed;
@@ -283,20 +306,22 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         Object.entries(getCurrencyAmounts(item.state)) as Array<readonly [string, number]>;
       const itemPipeBudgets = new Map(itemPipes.map(pipe =>
         [pipe.id, Math.max(0, Number(pipe.state.transferRate ?? 10) || 0) * deltaSeconds]));
-      for (const source of transportSources) {
+      for (const sourceRef of transportSources) {
+        const source = byId.get(sourceRef.id) ?? sourceRef;
         const routes = findPipeRoutes(source, items, 'item', spatialIndex);
         if (!routes.length) continue;
         const sourceCurrencies = source.itemType === 'bit-generator'
           ? [['bits', Math.max(0, Number(source.state.bitBuffer) || 0)] as const]
           : currencyEntries(source);
         for (const [currency] of sourceCurrencies) {
-          let available = source.itemType === 'bit-generator'
-            ? Math.max(0, Number(source.state.bitBuffer) || 0)
-            : Math.max(0, Number(getCurrencyAmounts(source.state)[currency]) || 0);
+          const currentSource = byId.get(sourceRef.id) ?? sourceRef;
+          let available = currentSource.itemType === 'bit-generator'
+            ? Math.max(0, Number(currentSource.state.bitBuffer) || 0)
+            : Math.max(0, Number(getCurrencyAmounts(currentSource.state)[currency]) || 0);
           if (available <= 0) continue;
           for (const route of routes) {
             if (available <= 0) break;
-            const target = route.target;
+            const target = byId.get(route.target.id) ?? route.target;
             // A pipe's throughput is shared by every branch and currency using it this tick.
             const throughput = Math.min(...route.segments.map(pipe => itemPipeBudgets.get(pipe.id) ?? 0));
             const targetKey = `currency_${currency}`;
@@ -306,21 +331,33 @@ export const useEditorStore = create<EditorState>((set, get) => ({
             if (moved <= 0) continue;
             for (const segment of route.segments) itemPipeBudgets.set(segment.id, Math.max(0, (itemPipeBudgets.get(segment.id) ?? 0) - moved));
             markFlow(route.segments);
-            if (source.itemType === 'bit-generator') source.state.bitBuffer = Math.max(0, Number(source.state.bitBuffer) - moved);
+            const writableSource = ensureWritable(byId.get(sourceRef.id) ?? sourceRef);
+            if (writableSource.itemType === 'bit-generator') writableSource.state.bitBuffer = Math.max(0, Number(writableSource.state.bitBuffer) - moved);
             else {
-              if (currency === 'bits' && Number(source.state.bitAmount) > 0) {
-                if (!(Number(source.state[targetKey]) > 0)) source.state[targetKey] = Number(source.state.bitAmount);
-                delete source.state.bitAmount;
+              if (currency === 'bits' && Number(writableSource.state.bitAmount) > 0) {
+                if (!(Number(writableSource.state[targetKey]) > 0)) writableSource.state[targetKey] = Number(writableSource.state.bitAmount);
+                delete writableSource.state.bitAmount;
               }
-              source.state[targetKey] = Math.max(0, Number(source.state[targetKey]) - moved);
+              writableSource.state[targetKey] = Math.max(0, Number(writableSource.state[targetKey]) - moved);
             }
-            target.state[targetKey] = Math.max(0, Number(target.state[targetKey]) || 0) + moved;
+            const writableTarget = ensureWritable(byId.get(target.id) ?? target);
+            writableTarget.state[targetKey] = Math.max(0, Number(writableTarget.state[targetKey]) || 0) + moved;
             available -= moved;
             changed = true;
           }
         }
       }
-      return changed ? { items } : state;
+      if (!changed) return state;
+      const originalById = new Map(state.items.map(item => [item.id, item]));
+      const nextItems = items.map(item => {
+        const original = originalById.get(item.id);
+        if (!original || original === item) return item;
+        const keys = Object.keys(item.state);
+        const sameState = keys.length === Object.keys(original.state).length &&
+          keys.every(key => item.state[key] === original.state[key]);
+        return sameState && item.x === original.x && item.y === original.y && item.rotation === original.rotation ? original : item;
+      });
+      return { items: nextItems };
     });
   },
   setActiveItem: id => set({ activeItemId: id, activeTool: 'place' }),

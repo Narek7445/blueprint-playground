@@ -66,6 +66,16 @@ describe('simulation integration', () => {
     expect(useEditorStore.getState().currencyBalances).toEqual({ bits: 8, bytes: 3 });
   });
 
+  it('preserves object identity for untouched nodes during simulation ticks', () => {
+    const untouchedSwitch = make('switch', 'switch', 5, 5, { enabled: true, value: 1 });
+    const generator = make('generator', 'energy-generator', 0, 0, { generationSpeed: 30, capacity: 100, energy: 0 });
+    useEditorStore.setState({ items: [untouchedSwitch, generator] });
+    useEditorStore.getState().advanceEnergy(0.5);
+    const result = useEditorStore.getState().items;
+    expect(result.find(item => item.id === 'switch')).toBe(untouchedSwitch);
+    expect(result.find(item => item.id === 'generator')).not.toBe(generator);
+  });
+
   it('runs energy generation through the registered item behavior', () => {
     const generator = make('generator', 'energy-generator', 0, 0, { generationSpeed: 30, capacity: 100, energy: 0 });
     useEditorStore.setState({ items: [generator] });
