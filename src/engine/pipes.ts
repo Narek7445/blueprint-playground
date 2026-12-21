@@ -127,7 +127,7 @@ export function findPipeRoutes(source: PlacedItem, items: PlacedItem[], pipeType
     for (const exit of pipeExitsFrom(current.pipe, current.entry)) {
       const neighbor = getNeighbor(current.pipe, exit, index);
       if (!neighbor) continue;
-      if (neighbor.itemType === 'storage' || neighbor.itemType === 'collector') {
+      if (neighbor.itemType === 'storage' || neighbor.itemType === 'collector' || neighbor.itemType === 'byte-generator') {
         if (!destinations.has(neighbor.id)) {
           destinations.set(neighbor.id, { target: neighbor, segments: buildSegments(current.key) });
         }
@@ -175,7 +175,7 @@ export function buildPipePlacementPlan(cells: Cell[], existingItems: PlacedItem[
   const firstSource = getNeighbor(firstAnchor, firstFrom, index);
   const detectedPathType = firstSource?.itemType === 'energy-generator' || firstSource?.itemType === 'battery'
     ? 'energy'
-    : firstSource?.itemType === 'bit-generator' || firstSource?.itemType === 'storage' || firstSource?.itemType === 'collector'
+    : firstSource?.itemType === 'bit-generator' || firstSource?.itemType === 'byte-generator' || firstSource?.itemType === 'storage' || firstSource?.itemType === 'collector'
       ? 'item'
       : firstSource?.itemType === 'switch' || firstSource?.itemType === 'signal-block'
         ? 'signal'
@@ -195,7 +195,7 @@ export function buildPipePlacementPlan(cells: Cell[], existingItems: PlacedItem[
     const fromNeighbor = getNeighbor(anchor, from, index);
     const sourceType = fromNeighbor?.itemType === 'energy-generator' || fromNeighbor?.itemType === 'battery'
       ? 'energy'
-      : fromNeighbor?.itemType === 'bit-generator' || fromNeighbor?.itemType === 'storage' || fromNeighbor?.itemType === 'collector'
+      : fromNeighbor?.itemType === 'bit-generator' || fromNeighbor?.itemType === 'byte-generator' || fromNeighbor?.itemType === 'storage' || fromNeighbor?.itemType === 'collector'
         ? 'item'
         : fromNeighbor?.itemType === 'switch' || fromNeighbor?.itemType === 'signal-block'
           ? 'signal'

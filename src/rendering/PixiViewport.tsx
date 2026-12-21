@@ -227,6 +227,13 @@ export default function PixiViewport() {
               graphic.moveTo(4, offset).lineTo(1, offset).stroke({ color: 0xc58a25, width: 2 });
               graphic.moveTo(TILE_SIZE - 4, offset).lineTo(TILE_SIZE - 1, offset).stroke({ color: 0xc58a25, width: 2 });
             }
+          } else if (item.itemType === 'byte-generator') {
+            const color = def.visual?.accent ?? 0x7658d6;
+            const ratio = Math.min(1, Math.max(0, Number(item.state.currency_bytes) || 0) / Math.max(1, Number(item.state.byteCapacity ?? 25) || 25));
+            graphic.roundRect(4, 4, TILE_SIZE - 8, TILE_SIZE - 8, 8).fill({ color: def.visual?.surface ?? 0xf0ebff }).stroke({ color: selected ? DESIGN.canvas.selection : def.visual?.border ?? color, width: selected ? 2.5 : 1.5 });
+            graphic.roundRect(10, 10, TILE_SIZE - 20, TILE_SIZE - 20, 5).fill({ color, alpha: 0.12 + ratio * 0.12 }).stroke({ color, width: 1.8 });
+            for (let row = 0; row < 2; row++) for (let col = 0; col < 2; col++) graphic.roundRect(14 + col * 11, 14 + row * 11, 7, 7, 1.5).fill({ color });
+            graphic.moveTo(12, 39).lineTo(39, 12).stroke({ color, width: 1.5, alpha: 0.35 });
           } else if (item.itemType === 'signal-block') {
             const color = def.visual?.accent ?? 0x20a66a;
             graphic.roundRect(4, 4, TILE_SIZE - 8, TILE_SIZE - 8, 8).fill({ color: def.visual?.surface ?? 0xe4f7ec }).stroke({ color: selected ? DESIGN.canvas.selection : def.visual?.border ?? color, width: selected ? 2.5 : 1.5 });

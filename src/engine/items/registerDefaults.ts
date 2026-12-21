@@ -64,6 +64,19 @@ registerItem({
 });
 
 registerItem({
+  id: 'byte-generator', name: 'Byte Generator',
+  description: 'Converts incoming bits into bytes at up to 5 bytes per second. Requires 40 energy per second and 8 input bits for each byte.',
+  category: 'Production', color: 0x7658d6, visual: { surface: 0xf0ebff, border: 0x7658d6, accent: 0x7658d6 }, footprint: { width: 1, height: 1 },
+  defaults: { bitInput: 0, bitInputCapacity: 200, byteProgress: 0, byteCapacity: 25, currency_bytes: 0 },
+  behavior: { getHoverProperties: item => [
+    { label: 'Conversion', value: '8 bits → 1 byte' },
+    { label: 'Energy cost', value: '40 E / sec' },
+    { label: 'Input bits', value: `${amount(item.state.bitInput)} / ${amount(item.state.bitInputCapacity ?? 200)}` },
+    { label: 'Output bytes', value: `${amount(item.state.currency_bytes)} / ${amount(item.state.byteCapacity ?? 25)}` },
+  ] },
+});
+
+registerItem({
   id: 'storage', name: 'Storage',
   description: 'Stores currency delivered through connected item pipes.',
   category: 'Storage', color: 0x3287c9, visual: { surface: 0xe7f3ff, border: 0x3287c9, accent: 0x3287c9 }, footprint: { width: 1, height: 1 },

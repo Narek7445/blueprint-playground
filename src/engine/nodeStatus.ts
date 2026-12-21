@@ -83,6 +83,16 @@ export function getNodeStatus(item: PlacedItem, items: PlacedItem[], index: Spat
     if (!hasEnergy) return { label: 'NO ENERGY', detail: 'Connect an energy source with available energy.', tone: 'attention' };
     return { label: 'PRODUCING', detail: hasOutput ? 'Signal and energy requirements are satisfied; bits can be exported.' : 'Producing into the internal buffer. Add an item pipe to export bits.', tone: 'active' };
   }
+  if (item.itemType === 'byte-generator') {
+    const bits = Math.max(0, Number(item.state.bitInput) || 0);
+    const bytes = Math.max(0, Number(item.state.currency_bytes) || 0);
+    const capacity = Math.max(0, Number(item.state.byteCapacity ?? 25) || 0);
+    const energy = bitGeneratorHasEnergy(item, index);
+    if (capacity > 0 && bytes >= capacity) return { label: 'OUTPUT FULL', detail: 'Byte output buffer is full; connect an item pipe to export bytes.', tone: 'attention' };
+    if (bits <= 0) return { label: 'WAITING FOR BITS', detail: 'Connect an item pipe from a Bit Generator or Storage containing bits.', tone: 'idle' };
+    if (!energy) return { label: 'NO ENERGY', detail: 'Connect an energy source with available energy.', tone: 'attention' };
+    return { label: 'CONVERTING', detail: 'Converting 8 bits into 1 byte while consuming up to 40 energy per second.', tone: 'active' };
+  }
   if (item.itemType === 'storage') {
     const total = currencyTotal(item);
     return { label: total > 0 ? 'STORING RESOURCES' : 'EMPTY', detail: total > 0 ? `${Math.floor(total)} resource units stored.` : 'Waiting for items on an input pipe.', tone: total > 0 ? 'active' : 'idle' };

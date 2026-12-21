@@ -37,6 +37,33 @@ describe('simulation integration', () => {
     expect(result.find(item => item.id === 'energy-source')?.state.energy).toBe(0);
   });
 
+  it('converts eight input bits into one byte while consuming eight energy', () => {
+    const generator = make('byte-generator', 'byte-generator', 0, 0, { bitInput: 8, bitInputCapacity: 200, byteProgress: 0, byteCapacity: 25, currency_bytes: 0 });
+    const energy = make('energy', 'energy-generator', 0, 1, { generationSpeed: 0, capacity: 100, energy: 8 });
+    useEditorStore.setState({ items: [generator, energy] });
+    useEditorStore.getState().advanceEnergy(0.2);
+    const result = useEditorStore.getState().items;
+    expect(result.find(item => item.id === 'byte-generator')?.state.currency_bytes).toBe(1);
+    expect(result.find(item => item.id === 'byte-generator')?.state.bitInput).toBe(0);
+    expect(result.find(item => item.id === 'energy')?.state.energy).toBe(0);
+  });
+
+  it('receives bits through item pipes before converting them', () => {
+    const source = make('source', 'bit-generator', -1, 0, { bitCapacity: 25, bitBuffer: 8 });
+    const inputPipe = make('input-pipe', 'pipe', 0, 0, { pipeType: 'item', pipeRoute: 'left-right', transferRate: 40 });
+    const generator = make('byte-generator', 'byte-generator', 1, 0, { bitInput: 0, bitInputCapacity: 200, byteProgress: 0, byteCapacity: 25, currency_bytes: 0 });
+    const energy = make('energy', 'energy-generator', 1, 1, { generationSpeed: 0, capacity: 100, energy: 8 });
+    useEditorStore.setState({ items: [source, inputPipe, generator, energy] });
+    useEditorStore.getState().advanceEnergy(0.2);
+    const result = useEditorStore.getState().items;
+    expect(result.find(item => item.id === 'byte-generator')?.state.bitInput).toBe(8);
+    expect(result.find(item => item.id === 'source')?.state.bitBuffer).toBe(0);
+    useEditorStore.getState().advanceEnergy(0.2);
+    const converted = useEditorStore.getState().items;
+    expect(converted.find(item => item.id === 'byte-generator')?.state.currency_bytes).toBe(1);
+    expect(converted.find(item => item.id === 'energy')?.state.energy).toBe(0);
+  });
+
   it('respects storage capacity when transporting currency', () => {
     const source = make('source', 'bit-generator', -1, 0, { bitCapacity: 25, bitBuffer: 10 });
     const pipe = make('pipe', 'pipe', 0, 0, { pipeType: 'item', pipeRoute: 'left-right', transferRate: 10 });

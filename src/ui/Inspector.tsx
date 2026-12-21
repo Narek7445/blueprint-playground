@@ -51,7 +51,7 @@ export default function Inspector({ onClose }: { onClose: () => void }) {
       <div className="inspector-actions"><button onClick={rotate}>Rotate all</button><button onClick={clear}>Clear</button><button className="danger" onClick={remove}>Delete all</button></div>
     </aside>;
   }
-  const def = getItem(item.itemType), generator = item.itemType === 'energy-generator', battery = item.itemType === 'battery', pipe = item.itemType === 'pipe', bitGenerator = item.itemType === 'bit-generator', signalBlock = item.itemType === 'signal-block';
+  const def = getItem(item.itemType), generator = item.itemType === 'energy-generator', battery = item.itemType === 'battery', pipe = item.itemType === 'pipe', bitGenerator = item.itemType === 'bit-generator', byteGenerator = item.itemType === 'byte-generator', signalBlock = item.itemType === 'signal-block';
   const pipeColor = item.state.pipeType === 'item' ? '#2684d9' : item.state.pipeType === 'signal' ? '#20a66a' : '#8b5cf6';
   const accentColor = pipe ? pipeColor : `#${(def?.visual?.accent ?? def?.color ?? 0x3972aa).toString(16).padStart(6, '0')}`;
   const nodeStatus = getNodeStatus(item, items);
@@ -98,6 +98,23 @@ export default function Inspector({ onClose }: { onClose: () => void }) {
           <div className="property"><span>Output</span><strong>{outputConnected ? 'ITEM PIPE READY' : 'NO ITEM PIPE'}</strong></div>
           <div className="property"><span>Status</span><strong className={active ? 'production-active' : ''}>{nodeStatus.label}</strong></div>
           <div className="inspector-note">Production pauses at capacity. Connect an item pipe to move whole bits into Storage or a Collector.</div>
+        </>;
+      })()}
+    </Section> : null}
+    {byteGenerator ? <Section title="BYTE GENERATOR">
+      {(() => {
+        const inputBits = Math.max(0, Number(item.state.bitInput) || 0);
+        const inputCapacity = Math.max(0, Number(item.state.bitInputCapacity ?? 200) || 0);
+        const outputBytes = Math.max(0, Number(item.state.currency_bytes) || 0);
+        const outputCapacity = Math.max(0, Number(item.state.byteCapacity ?? 25) || 0);
+        const inputPercent = inputCapacity > 0 ? Math.min(100, inputBits / inputCapacity * 100) : 0;
+        const outputPercent = outputCapacity > 0 ? Math.min(100, outputBytes / outputCapacity * 100) : 0;
+        return <>
+          <div className="property"><span>Conversion ratio</span><strong>8 bits → 1 byte</strong></div>
+          <div className="property"><span>Energy consumption</span><strong>40 E / SEC</strong></div>
+          <div className="energy-readout"><div><span>INPUT BITS</span><strong>{formatNumber(Math.floor(inputBits))} <small>/ {formatNumber(inputCapacity)}</small></strong></div><div className="energy-track"><span style={{ width: inputPercent + '%', background: '#d69a32' }} /></div></div>
+          <div className="energy-readout"><div><span>OUTPUT BYTES</span><strong>{formatNumber(Math.floor(outputBytes))} <small>/ {formatNumber(outputCapacity)}</small></strong></div><div className="energy-track"><span style={{ width: outputPercent + '%', background: '#7658d6' }} /></div></div>
+          <div className="inspector-note">Converts up to 40 bits per second (5 bytes/sec). Connect an item pipe from a Bit Generator for input and another item pipe to export bytes.</div>
         </>;
       })()}
     </Section> : null}

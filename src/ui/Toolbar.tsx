@@ -28,7 +28,7 @@ export default function Toolbar() {
   <div className="hotbar" onPointerDown={e => e.stopPropagation()}>
     <button className={tool === 'select' ? 'hotbar-slot select-slot active' : 'hotbar-slot select-slot'} onClick={() => setTool('select')} title="Select" aria-label="Select" data-tooltip="Select"><span className="hotbar-select-icon" aria-hidden="true">↖</span></button>
     <div className="hotbar-separator" />
-    {items.filter(item => ['switch', 'energy-generator', 'battery', 'bit-generator', 'storage', 'collector', 'pipe', 'signal-block'].includes(item.id)).map(item =>
+    {items.filter(item => ['switch', 'energy-generator', 'battery', 'bit-generator', 'byte-generator', 'storage', 'collector', 'pipe', 'signal-block'].includes(item.id)).map(item =>
       <button key={item.id} className={tool === 'place' && active === item.id ? 'hotbar-slot item-slot active' : 'hotbar-slot item-slot'} onClick={() => setItem(item.id)} title={item.name} aria-label={item.name} data-tooltip={item.name}>
         <span className="node-icon-frame" aria-hidden="true" style={{ color: '#' + (item.visual?.accent ?? item.color).toString(16).padStart(6, '0') }}><NodeIcon itemId={item.id} /></span>
       </button>
