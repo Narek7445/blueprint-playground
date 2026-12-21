@@ -29,11 +29,11 @@ describe('pipe topology', () => {
     expect(routes.every(route => route.segments[0].id === 'tee')).toBe(true);
   });
   it('uses the same automatic junction plan for preview and placement', () => {
-    const existing = node('existing', 'pipe', 1, 0, 'top-bottom');
+    const existing = node('existing', 'pipe', 1, 0, 'left-right');
     const plan = buildPipePlacementPlan([{ x: 0, y: 0 }, { x: 0, y: 1 }], [existing]);
     expect(plan).toHaveLength(2);
     expect(plan[0].pipeType).toBe('item');
-    expect(plan[0].pipeRoute).toBe('tee-right');
+    expect(plan[0].pipeRoute).toBe('tee-left');
   });
   it('does not route through a pipe with a different transport type', () => {
     const source = node('source', 'bit-generator', -1, 0);
