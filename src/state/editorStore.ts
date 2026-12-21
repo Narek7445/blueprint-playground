@@ -49,7 +49,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       const definition = getItem('pipe');
       return {
         id: `item-${nextId++}`, itemType: 'pipe', x: cell.x, y: cell.y, rotation: 0,
-        state: { ...(definition?.defaults ?? { pipeType: 'energy' }), pipeRoute: route },
+        state: { ...(definition?.defaults ?? { pipeType: 'energy' }), pipeType, pipeRoute: route },
       };
     });
     set({ items: [...items, ...created], selectedId: created[created.length - 1].id, selectedIds: [created[created.length - 1].id] });
