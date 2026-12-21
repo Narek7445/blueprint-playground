@@ -3,6 +3,7 @@ import type { PointerEvent, WheelEvent } from 'react';
 import { getItems } from '../engine/registry';
 import '../engine/items/registerDefaults';
 import { TILE_SIZE, worldToCell } from '../engine/geometry';
+import type { Cell } from '../engine/types';
 import { useEditorStore } from '../state/editorStore';
 import PixiViewport from '../rendering/PixiViewport';
 import Toolbar from './Toolbar';
@@ -19,6 +20,8 @@ export default function App() {
   const itemsCount = useEditorStore(s => s.items.length);
   const selectedCount = useEditorStore(s => s.selectedIds.length);
   const activeItemId = useEditorStore(s => s.activeItemId);
+  const placePipePath = useEditorStore(s => s.placePipePath);
+  const pipePath = useRef<Cell[] | null>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; cx: number; cy: number } | null>(null);
   const getCell = useCallback((cx: number, cy: number) => {
@@ -55,10 +58,33 @@ export default function App() {
       e.currentTarget.setPointerCapture(e.pointerId); return;
     }
     const c = getCell(e.clientX, e.clientY);
-    if (activeTool === 'select') toggleSelectionAt(c.x, c.y, e.shiftKey); else placeItem(c.x, c.y);
+    if (activeTool === 'select') { toggleSelectionAt(c.x, c.y, e.shiftKey); return; }
+    if (activeItemId === 'pipe') {
+      pipePath.current = [{ x: c.x, y: c.y }];
+      e.currentTarget.setPointerCapture(e.pointerId);
+      return;
+    }
+    placeItem(c.x, c.y);
   };
   const onMove = (e: PointerEvent<HTMLDivElement>) => {
-    if (drag.current) { const d = drag.current; setCamera({ x: d.cx + e.clientX - d.x, y: d.cy + e.clientY - d.y }); }
+    if (drag.current) { const d = drag.current; setCamera({ x: d.cx + e.clientX - d.x, y: d.cy + e.clientY - d.y }); return; }
+    const path = pipePath.current;
+    if (!path) return;
+    const target = getCell(e.clientX, e.clientY);
+    let current = path[path.length - 1];
+    const append = (x: number, y: number) => {
+      if (path.some(cell => cell.x === x && cell.y === y)) return;
+      path.push({ x, y }); current = { x, y };
+    };
+    const dx = target.x - current.x, dy = target.y - current.y;
+    const sx = Math.sign(dx), sy = Math.sign(dy);
+    for (let i = 0; i < Math.abs(dx); i++) append(current.x + sx, current.y);
+    for (let i = 0; i < Math.abs(dy); i++) append(current.x, current.y + sy);
+  };
+  const finishPipePath = () => {
+    if (pipePath.current?.length) placePipePath(pipePath.current);
+    pipePath.current = null;
+    drag.current = null;
   };
   const onWheel = (e: WheelEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -72,8 +98,8 @@ export default function App() {
   return <main className="app-shell">
     <header className="topbar"><div className="brand-mark">BP</div><div className="brand-copy"><strong>Blueprint Playground</strong><span>LOGIC SANDBOX</span></div><div className="topbar-spacer" /><div className="status-chip"><span />{itemsCount} OBJECTS</div><button className="top-action" onClick={() => setCamera({ x: 0, y: 0, zoom: 1 })}>Reset view</button></header>
     <div className="workspace"><section className="canvas-area">
-      <div className="canvas-toolbar"><span>{activeTool === 'place' ? 'PLACE · ' + activeName : 'SELECT · SHIFT + CLICK TO MULTI-SELECT'}</span><span>{Math.round(camera.zoom * 100)}% ZOOM</span></div>
-      <div className="canvas-interaction" ref={hostRef} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }} onWheel={onWheel}
+      <div className="canvas-toolbar"><span>{activeTool === 'place' ? activeItemId === 'pipe' ? 'PIPE · HOLD + DRAG TO DRAW' : 'PLACE · ' + activeName : 'SELECT · SHIFT + CLICK TO MULTI-SELECT'}</span><span>{Math.round(camera.zoom * 100)}% ZOOM</span></div>
+      <div className="canvas-interaction" ref={hostRef} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={finishPipePath} onPointerCancel={() => { pipePath.current = null; drag.current = null; }} onWheel={onWheel}
         onContextMenu={e => { e.preventDefault(); const c = getCell(e.clientX, e.clientY); selectAt(c.x, c.y); }}>
         <PixiViewport /><div className="canvas-crosshair" />
       </div>

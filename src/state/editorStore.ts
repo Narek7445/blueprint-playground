@@ -1,11 +1,11 @@
 import { create } from 'zustand';
 import { getItem } from '../engine/registry';
-import type { Direction, ItemId, ItemState, PlacedItem } from '../engine/types';
+import type { Cell, Direction, ItemId, ItemState, PlacedItem } from '../engine/types';
 
 interface EditorState {
   items: PlacedItem[]; selectedId: string | null; selectedIds: string[]; activeTool: 'place' | 'select'; activeItemId: ItemId;
   camera: { x: number; y: number; zoom: number };
-  placeItem: (x: number, y: number) => void; selectAt: (x: number, y: number) => void;
+  placeItem: (x: number, y: number) => void; placePipePath: (cells: Cell[]) => void; selectAt: (x: number, y: number) => void;
   toggleSelectionAt: (x: number, y: number, additive?: boolean) => void;
   selectAll: () => void; toggleAt: (x: number, y: number) => void;
   deleteSelected: () => void; rotateSelected: () => void;
@@ -21,6 +21,37 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     if (!def || items.some(item => item.x === x && item.y === y)) return;
     const item: PlacedItem = { id: `item-${nextId++}`, itemType: activeItemId, x, y, rotation: 0, state: { ...def.defaults } };
     set({ items: [...items, def.behavior?.onPlace?.(item) ?? item], selectedId: item.id, selectedIds: [item.id] });
+  },
+  placePipePath: cells => {
+    const { items, activeItemId } = get();
+    if (activeItemId !== 'pipe' || !cells.length) return;
+    const occupied = new Set(items.map(item => `${item.x},${item.y}`));
+    const path = cells.filter((cell, index) =>
+      !occupied.has(`${cell.x},${cell.y}`) &&
+      (index === 0 || cells[index - 1].x !== cell.x || cells[index - 1].y !== cell.y));
+    if (!path.length) return;
+    const sideNames = ['top', 'right', 'bottom', 'left'];
+    const directionBetween = (a: Cell, b: Cell): Direction => {
+      if (b.x > a.x) return 1;
+      if (b.x < a.x) return 3;
+      if (b.y > a.y) return 2;
+      return 0;
+    };
+    const created = path.map((cell, index): PlacedItem => {
+      const previous = path[index - 1];
+      const next = path[index + 1];
+      const incoming = previous ? ((directionBetween(cell, previous)) as Direction) : null;
+      const outgoing = next ? directionBetween(cell, next) : null;
+      const from = incoming ?? (outgoing === null ? 3 : ((outgoing + 2) % 4) as Direction);
+      const to = outgoing ?? (incoming === null ? 1 : ((incoming + 2) % 4) as Direction);
+      const route = `${sideNames[from]}-${sideNames[to]}`;
+      const definition = getItem('pipe');
+      return {
+        id: `item-${nextId++}`, itemType: 'pipe', x: cell.x, y: cell.y, rotation: 0,
+        state: { ...(definition?.defaults ?? { pipeType: 'energy' }), pipeRoute: route },
+      };
+    });
+    set({ items: [...items, ...created], selectedId: created[created.length - 1].id, selectedIds: [created[created.length - 1].id] });
   },
   selectAt: (x, y) => { const found = [...get().items].reverse().find(item => item.x === x && item.y === y); const ids = found ? [found.id] : []; set({ selectedIds: ids, selectedId: ids[0] ?? null }); },
   toggleSelectionAt: (x, y, additive = false) => {
