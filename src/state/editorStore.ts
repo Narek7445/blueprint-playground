@@ -3,38 +3,53 @@ import { getItem } from '../engine/registry';
 import type { Direction, ItemId, ItemState, PlacedItem } from '../engine/types';
 
 interface EditorState {
-  items: PlacedItem[]; selectedId: string | null; activeTool: 'place' | 'select'; activeItemId: ItemId;
+  items: PlacedItem[]; selectedId: string | null; selectedIds: string[]; activeTool: 'place' | 'select'; activeItemId: ItemId;
   camera: { x: number; y: number; zoom: number };
   placeItem: (x: number, y: number) => void; selectAt: (x: number, y: number) => void;
-  toggleAt: (x: number, y: number) => void; deleteSelected: () => void; rotateSelected: () => void;
+  toggleSelectionAt: (x: number, y: number, additive?: boolean) => void;
+  selectAll: () => void; toggleAt: (x: number, y: number) => void;
+  deleteSelected: () => void; rotateSelected: () => void;
   updateSelectedState: (patch: ItemState) => void; advanceEnergy: (deltaSeconds: number) => void;
   setActiveItem: (id: ItemId) => void; setTool: (tool: 'place' | 'select') => void;
   setCamera: (camera: Partial<EditorState['camera']>) => void; clearSelection: () => void;
 }
 let nextId = 1;
+const selected = (state: Pick<EditorState, 'selectedId' | 'selectedIds'>, ids: string[]) => ({
+  selectedIds: ids, selectedId: ids[0] ?? null,
+});
 export const useEditorStore = create<EditorState>((set, get) => ({
-  items: [], selectedId: null, activeTool: 'place', activeItemId: 'switch', camera: { x: 0, y: 0, zoom: 1 },
+  items: [], selectedId: null, selectedIds: [], activeTool: 'place', activeItemId: 'switch', camera: { x: 0, y: 0, zoom: 1 },
   placeItem: (x, y) => {
     const { activeItemId, items } = get(); const def = getItem(activeItemId);
     if (!def || items.some(item => item.x === x && item.y === y)) return;
     const item: PlacedItem = { id: `item-${nextId++}`, itemType: activeItemId, x, y, rotation: 0, state: { ...def.defaults } };
-    set({ items: [...items, def.behavior?.onPlace?.(item) ?? item], selectedId: item.id });
+    set({ items: [...items, def.behavior?.onPlace?.(item) ?? item], selectedId: item.id, selectedIds: [item.id] });
   },
-  selectAt: (x, y) => { const found = [...get().items].reverse().find(item => item.x === x && item.y === y); set({ selectedId: found?.id ?? null }); },
+  selectAt: (x, y) => { const found = [...get().items].reverse().find(item => item.x === x && item.y === y); const ids = found ? [found.id] : []; set({ selectedIds: ids, selectedId: ids[0] ?? null }); },
+  toggleSelectionAt: (x, y, additive = false) => {
+    const found = [...get().items].reverse().find(item => item.x === x && item.y === y);
+    if (!found) { if (!additive) set({ selectedId: null, selectedIds: [] }); return; }
+    const current = get().selectedIds;
+    const ids = additive
+      ? current.includes(found.id) ? current.filter(id => id !== found.id) : [...current, found.id]
+      : [found.id];
+    set({ selectedIds: ids, selectedId: ids[0] ?? null });
+  },
+  selectAll: () => { const ids = get().items.map(item => item.id); set({ selectedIds: ids, selectedId: ids[0] ?? null }); },
   toggleAt: (x, y) => {
     const found = [...get().items].reverse().find(item => item.x === x && item.y === y);
-    if (!found) { set({ selectedId: null }); return; }
-    if (found.itemType !== 'switch') { set({ selectedId: found.id }); return; }
-    set(state => ({ selectedId: found.id, items: state.items.map(item => item.id !== found.id ? item : {
+    if (!found) { set({ selectedId: null, selectedIds: [] }); return; }
+    if (found.itemType !== 'switch') { set({ selectedId: found.id, selectedIds: [found.id] }); return; }
+    set(state => ({ selectedId: found.id, selectedIds: [found.id], items: state.items.map(item => item.id !== found.id ? item : {
       ...item, state: { ...item.state, enabled: item.state.enabled !== true, value: item.state.enabled === true ? 0 : 1 },
     }) }));
   },
-  deleteSelected: () => { const id = get().selectedId; if (id) set({ items: get().items.filter(item => item.id !== id), selectedId: null }); },
-  rotateSelected: () => set(state => ({ items: state.items.map(item => item.id !== state.selectedId ? item : {
+  deleteSelected: () => { const ids = new Set(get().selectedIds.length ? get().selectedIds : get().selectedId ? [get().selectedId!] : []); if (ids.size) set({ items: get().items.filter(item => !ids.has(item.id)), selectedId: null, selectedIds: [] }); },
+  rotateSelected: () => set(state => ({ items: state.items.map(item => !(state.selectedIds.length ? state.selectedIds : [state.selectedId]).includes(item.id) ? item : {
     ...(getItem(item.itemType)?.behavior?.onRotate?.(item) ?? item), rotation: ((item.rotation + 1) % 4) as Direction,
   }) })),
   updateSelectedState: patch => set(state => ({ items: state.items.map(item => {
-    if (item.id !== state.selectedId) return item;
+    if (!(state.selectedIds.length ? state.selectedIds : [state.selectedId]).includes(item.id)) return item;
     const nextState = { ...item.state, ...patch };
     if (item.itemType === 'switch' && typeof patch.enabled === 'boolean') nextState.value = patch.enabled ? 1 : 0;
     if (item.itemType === 'energy-generator') {
@@ -62,5 +77,5 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   setActiveItem: id => set({ activeItemId: id, activeTool: 'place' }),
   setTool: activeTool => set({ activeTool }),
   setCamera: camera => set(state => ({ camera: { ...state.camera, ...camera } })),
-  clearSelection: () => set({ selectedId: null }),
+  clearSelection: () => set({ selectedId: null, selectedIds: [] }),
 }));

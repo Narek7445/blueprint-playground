@@ -14,9 +14,11 @@ export default function App() {
   const activeTool = useEditorStore(s => s.activeTool);
   const placeItem = useEditorStore(s => s.placeItem);
   const toggleAt = useEditorStore(s => s.toggleAt);
+  const toggleSelectionAt = useEditorStore(s => s.toggleSelectionAt);
   const selectAt = useEditorStore(s => s.selectAt);
   const clearSelection = useEditorStore(s => s.clearSelection);
   const itemsCount = useEditorStore(s => s.items.length);
+  const selectedCount = useEditorStore(s => s.selectedIds.length);
   const selectedId = useEditorStore(s => s.selectedId);
   const activeItemId = useEditorStore(s => s.activeItemId);
   const hostRef = useRef<HTMLDivElement>(null);
@@ -28,10 +30,11 @@ export default function App() {
   }, [camera]);
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement) return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.key === 'Delete' || e.key === 'Backspace') useEditorStore.getState().deleteSelected();
       if (e.key.toLowerCase() === 'r') useEditorStore.getState().rotateSelected();
       if (e.key === 'Escape') clearSelection();
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') { e.preventDefault(); useEditorStore.getState().selectAll(); }
       if (e.code === 'Space') document.body.classList.add('space-pan');
     };
     const up = (e: KeyboardEvent) => { if (e.code === 'Space') document.body.classList.remove('space-pan'); };
@@ -53,7 +56,7 @@ export default function App() {
       e.currentTarget.setPointerCapture(e.pointerId); return;
     }
     const c = getCell(e.clientX, e.clientY);
-    if (activeTool === 'select') toggleAt(c.x, c.y); else placeItem(c.x, c.y);
+    if (activeTool === 'select') toggleSelectionAt(c.x, c.y, e.shiftKey); else placeItem(c.x, c.y);
   };
   const onMove = (e: PointerEvent<HTMLDivElement>) => {
     if (drag.current) { const d = drag.current; setCamera({ x: d.cx + e.clientX - d.x, y: d.cy + e.clientY - d.y }); }
@@ -70,14 +73,14 @@ export default function App() {
   return <main className="app-shell">
     <header className="topbar"><div className="brand-mark">BP</div><div className="brand-copy"><strong>Blueprint Playground</strong><span>LOGIC SANDBOX</span></div><div className="topbar-spacer" /><div className="status-chip"><span />{itemsCount} OBJECTS</div><button className="top-action" onClick={() => setCamera({ x: 0, y: 0, zoom: 1 })}>Reset view</button></header>
     <div className="workspace"><section className="canvas-area">
-      <div className="canvas-toolbar"><span>{activeTool === 'place' ? 'PLACE · ' + activeName : 'SELECT · CLICK AN OBJECT'}</span><span>{Math.round(camera.zoom * 100)}% ZOOM</span></div>
+      <div className="canvas-toolbar"><span>{activeTool === 'place' ? 'PLACE · ' + activeName : 'SELECT · SHIFT + CLICK TO MULTI-SELECT'}</span><span>{Math.round(camera.zoom * 100)}% ZOOM</span></div>
       <div className="canvas-interaction" ref={hostRef} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }} onWheel={onWheel}
         onContextMenu={e => { e.preventDefault(); const c = getCell(e.clientX, e.clientY); selectAt(c.x, c.y); }}>
         <PixiViewport /><div className="canvas-crosshair" />
       </div>
-      <div className="canvas-footer"><span>SCROLL TO ZOOM</span><span>SPACE + DRAG TO PAN</span><span>R ROTATE</span><span>DEL DELETE</span></div>
+      <div className="canvas-footer"><span>SCROLL TO ZOOM</span><span>SPACE + DRAG TO PAN</span><span>SHIFT + CLICK MULTI-SELECT</span><span>R ROTATE</span><span>DEL DELETE</span></div>
       <Toolbar />
     </section><Inspector /></div>
-    <footer className="bottom-bar"><span>ENGINE <b>ONLINE</b></span><span>GRID {TILE_SIZE} × {TILE_SIZE}</span><span>{selectedId ? '1 SELECTED' : 'NO SELECTION'}</span><span className="version">FOUNDATION BUILD 0.2.0</span></footer>
+    <footer className="bottom-bar"><span>ENGINE <b>ONLINE</b></span><span>GRID {TILE_SIZE} × {TILE_SIZE}</span><span>{selectedCount ? selectedCount + ' SELECTED' : 'NO SELECTION'}</span><span className="version">FOUNDATION BUILD 0.3.0</span></footer>
   </main>;
 }
