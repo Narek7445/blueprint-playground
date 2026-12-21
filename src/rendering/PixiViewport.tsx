@@ -39,6 +39,20 @@ export default function PixiViewport() {
           if (!def) continue;
           const graphic = new Graphics();
           const selected = state.selectedId === item.id;
+          if (item.itemType === 'pipe') {
+            const color = item.state.pipeType === 'item' ? 0x2684d9 : 0x8b5cf6;
+            const pale = item.state.pipeType === 'item' ? 0xe6f2ff : 0xf0eaff;
+            const center = TILE_SIZE / 2;
+            graphic.roundRect(center - 8, 5, 16, TILE_SIZE - 10, 7).fill({ color: pale })
+              .stroke({ color: selected ? DESIGN.canvas.selection : color, width: selected ? 2.5 : 1.5 });
+            graphic.roundRect(5, center - 8, TILE_SIZE - 10, 16, 7).fill({ color: pale })
+              .stroke({ color: selected ? DESIGN.canvas.selection : color, width: selected ? 2.5 : 1.5 });
+            graphic.circle(center, center, 8).fill({ color }).stroke({ color: 0xffffff, width: 2 });
+            graphic.position.set(item.x * TILE_SIZE, item.y * TILE_SIZE);
+            graphic.rotation = item.rotation * Math.PI / 2;
+            layer.addChild(graphic);
+            continue;
+          }
           if (item.itemType === 'energy-generator') {
             const palette = { surface: 0xe1f6eb, border: 0x15945d, core: 0x16a36a, detail: 0xffffff };
             graphic.roundRect(3, 3, TILE_SIZE - 6, TILE_SIZE - 6, 10).fill(palette.surface)

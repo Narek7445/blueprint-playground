@@ -9,6 +9,12 @@ function NodeIcon({ itemId }: { itemId: string }) {
       <circle cx="21" cy="16" r="5.2" fill="currentColor" />
     </svg>;
   }
+  if (itemId === 'pipe') {
+    return <svg viewBox="0 0 32 32" aria-hidden="true">
+      <path d="M16 3v26M3 16h26" fill="none" stroke="currentColor" strokeWidth="7" strokeLinecap="round" />
+      <circle cx="16" cy="16" r="5" fill="currentColor" stroke="white" strokeWidth="1.5" />
+    </svg>;
+  }
   if (itemId === 'energy-generator') {
     return <svg viewBox="0 0 32 32" aria-hidden="true">
       <path d="M17.5 2.8 7.2 17h7.2l-1.8 12.2L25 13.8h-7.4l-.1-11Z" fill="currentColor" stroke="currentColor" strokeLinejoin="round" strokeWidth="1" />
