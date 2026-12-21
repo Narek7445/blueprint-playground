@@ -282,10 +282,12 @@ export const useEditorStore = create<EditorState>((set, get) => ({
               visited.add(current.id); path.push(current);
               const sides = pipeRouteSides(current);
               if (!sides) break;
-              const dx = sides.to === 1 ? 1 : sides.to === 3 ? -1 : 0;
-              const dy = sides.to === 2 ? 1 : sides.to === 0 ? -1 : 0;
-              const nextX = current.x + dx, nextY = current.y + dy;
-              const neighbor = items.find(candidate => candidate.id !== current!.id && candidate.x === nextX && candidate.y === nextY);
+              const dx: number = sides.to === 1 ? 1 : sides.to === 3 ? -1 : 0;
+              const dy: number = sides.to === 2 ? 1 : sides.to === 0 ? -1 : 0;
+              const nextX: number = current.x + dx;
+              const nextY: number = current.y + dy;
+              const currentId: string = current.id;
+              const neighbor: PlacedItem | undefined = items.find(candidate => candidate.id !== currentId && candidate.x === nextX && candidate.y === nextY);
               if (!neighbor) break;
               if (neighbor.itemType === 'storage' || neighbor.itemType === 'collector') {
                 if (neighbor.id !== source.id) target = neighbor;
