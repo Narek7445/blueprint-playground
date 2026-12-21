@@ -133,9 +133,22 @@ export default function PixiViewport() {
             graphic.roundRect(4, 4, TILE_SIZE - 8, TILE_SIZE - 8, 7).fill({ color: 0xe7f3ff }).stroke({ color: selected ? DESIGN.canvas.selection : 0x3287c9, width: selected ? 2.5 : 1.5 });
             for (let row = 0; row < 3; row++) graphic.roundRect(12, 10 + row * 11, TILE_SIZE - 24, 7, 2).fill({ color: 0x3287c9, alpha: 0.28 + ratio * 0.65 });
           } else if (item.itemType === 'collector') {
-            graphic.roundRect(4, 4, TILE_SIZE - 8, TILE_SIZE - 8, 8).fill({ color: 0xfff4dc }).stroke({ color: selected ? DESIGN.canvas.selection : 0xd69a32, width: selected ? 2.5 : 1.5 });
-            graphic.moveTo(10, 14).lineTo(TILE_SIZE - 10, 14).lineTo(TILE_SIZE - 13, TILE_SIZE - 10).lineTo(13, TILE_SIZE - 10).closePath().fill({ color: 0xd69a32 });
-            graphic.circle(TILE_SIZE / 2, 11, 4).fill({ color: 0xffffff }).stroke({ color: 0xd69a32, width: 1.5 });
+            const color = 0xe05252;
+            graphic.roundRect(4, 4, TILE_SIZE - 8, TILE_SIZE - 8, 8)
+              .fill({ color: 0xffeeee })
+              .stroke({ color: selected ? DESIGN.canvas.selection : color, width: selected ? 2.5 : 1.5 });
+            // Match the bucket-and-plus Collector icon used by the hotbar and inventory.
+            graphic.moveTo(11, 14)
+              .lineTo(TILE_SIZE - 11, 14)
+              .lineTo(TILE_SIZE - 14, TILE_SIZE - 10)
+              .lineTo(14, TILE_SIZE - 10)
+              .closePath()
+              .stroke({ color, width: 2.2, join: 'round' });
+            graphic.moveTo(TILE_SIZE / 2 - 4, TILE_SIZE / 2 + 1)
+              .lineTo(TILE_SIZE / 2 + 4, TILE_SIZE / 2 + 1)
+              .moveTo(TILE_SIZE / 2, TILE_SIZE / 2 - 3)
+              .lineTo(TILE_SIZE / 2, TILE_SIZE / 2 + 5)
+              .stroke({ color, width: 2.2, cap: 'round' });
           } else if (item.itemType === 'battery') {
             const capacity = Math.max(0, Number(item.state.capacity) || 0), energy = Math.max(0, Number(item.state.energy) || 0);
             const ratio = capacity > 0 ? Math.min(1, energy / capacity) : 0;
