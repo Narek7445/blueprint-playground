@@ -4,7 +4,7 @@ import { getItems } from '../engine/registry';
 import { TILE_SIZE } from '../engine/geometry';
 import { DESIGN } from '../engine/designSystem';
 import { pipePorts, arePipePortsConnected, pipeRouteSides, buildPipePlacementPlan } from '../engine/pipes';
-import type { Cell, Direction, PlacedItem } from '../engine/types';
+import type { Direction, PlacedItem } from '../engine/types';
 import { useEditorStore } from '../state/editorStore';
 import { getNodeStatus } from '../engine/nodeStatus';
 import { buildSpatialIndex, getNeighbor, querySpatialBounds } from '../engine/spatialIndex';
