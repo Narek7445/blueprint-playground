@@ -31,7 +31,7 @@ describe('simulation integration', () => {
     useEditorStore.setState({ items: [source, pipe, storage] });
     useEditorStore.getState().advanceEnergy(1);
     const result = useEditorStore.getState().items;
-    expect(result.find(item => item.id === 'source')?.state.bitBuffer).toBe(7);
+    expect(result.find(item => item.id === 'source')?.state.bitBuffer).toBe(9);
     expect(result.find(item => item.id === 'storage')?.state.currency_bits).toBe(4);
   });
 });

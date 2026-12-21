@@ -17,7 +17,7 @@ export function formatNumber(value: number): string {
   }
   let tier = Math.floor(Math.log10(absolute) / 3) - 1;
   tier = Math.min(tier, SUFFIXES.length - 1);
-  let scaled = absolute / Math.pow(1000, tier);
+  let scaled = absolute / Math.pow(1000, tier + 1);
   const rounded = Number(scaled.toFixed(1));
   if (rounded >= 1000 && tier < SUFFIXES.length - 1) {
     tier++;
