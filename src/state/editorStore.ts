@@ -3,6 +3,7 @@ import { getItem } from '../engine/registry';
 import type { Cell, Direction, ItemId, ItemState, PlacedItem } from '../engine/types';
 import { arePipePortsConnected, pipePorts, findPipeRoutes, buildPipePlacementPlan, PIPE_TYPES } from '../engine/pipes';
 import { buildSpatialIndex, getCachedSpatialIndex, getAt, getAdjacentItems, getNeighbor, querySpatialBounds } from '../engine/spatialIndex';
+import { getCurrencyAmounts } from '../engine/currency';
 
 interface EditorState {
   items: PlacedItem[]; bits: number; currencyBalances: Record<string, number>; pipePreview: Cell[]; setPipePreview: (cells: Cell[]) => void; selectedId: string | null; selectedIds: string[]; activeTool: 'place' | 'select'; activeItemId: ItemId;
@@ -91,6 +92,10 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     if (item.itemType === 'storage') {
       const capacity = Math.max(0, Number(nextState.capacity) || 0);
       nextState.capacity = capacity;
+      if (Number(nextState.bitAmount) > 0 && nextState.currency_bits === undefined) {
+        nextState.currency_bits = Math.max(0, Number(nextState.bitAmount) || 0);
+      }
+      delete nextState.bitAmount;
       const currencyKeys = Object.keys(nextState).filter(key => key.startsWith('currency_'));
       let remaining = capacity;
       for (const key of currencyKeys) {
@@ -98,18 +103,13 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         nextState[key] = Math.min(amount, remaining);
         remaining -= Number(nextState[key]);
       }
-      if (!currencyKeys.length && Number(nextState.bitAmount) > 0) nextState.currency_bits = Math.min(capacity, Number(nextState.bitAmount));
-      delete nextState.bitAmount;
     }
     return { ...item, state: nextState };
   }) })),
   collectFromNode: id => set(state => {
     const target = state.items.find(item => item.id === id && item.itemType === 'collector');
     if (!target) return state;
-    const currencies = Object.fromEntries(Object.entries(target.state)
-      .filter(([key, value]) => key.startsWith('currency_') && Number(value) > 0)
-      .map(([key, value]) => [key.slice('currency_'.length), Number(value)]));
-    if (!Object.keys(currencies).length && Number(target.state.bitAmount) > 0) currencies.bits = Number(target.state.bitAmount);
+    const currencies = getCurrencyAmounts(target.state);
     if (!Object.keys(currencies).length) return state;
     const currencyBalances = { ...state.currencyBalances };
     for (const [currency, amount] of Object.entries(currencies)) currencyBalances[currency] = (currencyBalances[currency] ?? 0) + amount;
@@ -266,13 +266,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       }
 
       // Currency-agnostic transport follows the shared directed pipe graph, including branches.
-      const currencyEntries = (item: PlacedItem) => {
-        const entries = Object.entries(item.state)
-          .filter(([key, value]) => key.startsWith('currency_') && Number(value) > 0)
-          .map(([key, value]) => [key.slice('currency_'.length), Number(value)] as const);
-        if (!entries.length && Number(item.state.bitAmount) > 0) entries.push(['bits', Number(item.state.bitAmount)]);
-        return entries;
-      };
+      const currencyEntries = (item: PlacedItem) =>
+        Object.entries(getCurrencyAmounts(item.state)) as Array<readonly [string, number]>;
       const itemPipeBudgets = new Map(items
         .filter(item => item.itemType === 'pipe' && item.state.pipeType === 'item')
         .map(pipe => [pipe.id, Math.max(0, Number(pipe.state.transferRate ?? 10) || 0) * deltaSeconds]));
@@ -301,7 +296,13 @@ export const useEditorStore = create<EditorState>((set, get) => ({
             for (const segment of route.segments) itemPipeBudgets.set(segment.id, Math.max(0, (itemPipeBudgets.get(segment.id) ?? 0) - moved));
             markFlow(route.segments);
             if (source.itemType === 'bit-generator') source.state.bitBuffer = Math.max(0, Number(source.state.bitBuffer) - moved);
-            else source.state[targetKey] = Math.max(0, Number(source.state[targetKey] ?? source.state.bitAmount ?? 0) - moved);
+            else {
+              if (currency === 'bits' && source.state[targetKey] === undefined && Number(source.state.bitAmount) > 0) {
+                source.state[targetKey] = Number(source.state.bitAmount);
+                delete source.state.bitAmount;
+              }
+              source.state[targetKey] = Math.max(0, Number(source.state[targetKey]) - moved);
+            }
             target.state[targetKey] = Math.max(0, Number(target.state[targetKey]) || 0) + moved;
             available -= moved;
             changed = true;

@@ -49,4 +49,21 @@ describe('simulation integration', () => {
     expect(remaining).toBe(10);
   });
 
+  it('migrates legacy storage bits before applying capacity changes', () => {
+    const storage = make('storage', 'storage', 0, 0, { capacity: 100, bitAmount: 12, currency_bytes: 3 });
+    useEditorStore.setState({ items: [storage], selectedId: 'storage', selectedIds: ['storage'] });
+    useEditorStore.getState().updateSelectedState({ capacity: 50 });
+    const state = useEditorStore.getState().items[0].state;
+    expect(state.currency_bits).toBe(12);
+    expect(state.currency_bytes).toBe(3);
+    expect(state.bitAmount).toBeUndefined();
+  });
+
+  it('does not double-count legacy bits when collecting a migrated collector', () => {
+    const collector = make('collector', 'collector', 0, 0, { bitAmount: 12, currency_bits: 8, currency_bytes: 3 });
+    useEditorStore.setState({ items: [collector] });
+    useEditorStore.getState().collectFromNode('collector');
+    expect(useEditorStore.getState().currencyBalances).toEqual({ bits: 8, bytes: 3 });
+  });
+
 });

@@ -5,6 +5,7 @@ import { formatNumber } from '../engine/formatNumber';
 import CurrencyIcon from './CurrencyIcon';
 import NodeIcon from './NodeIcon';
 import { getNodeStatus } from '../engine/nodeStatus';
+import { getCurrencyAmounts } from '../engine/currency';
 
 function NumberSetting({ label, value, suffix, onChange }: { label: string; value: number; suffix?: string; onChange: (value: number) => void }) {
   return <label className="setting-field"><span>{label}</span><div className="setting-input-wrap"><input type="number" min="0" step="any" value={Number.isFinite(value) ? value : 0} onChange={event => onChange(Math.max(0, Number(event.target.value) || 0))} /><small>{suffix}</small></div></label>;
@@ -51,9 +52,9 @@ export default function Inspector({ onClose }: { onClose: () => void }) {
   const pipeColor = item.state.pipeType === 'item' ? '#2684d9' : '#8b5cf6';
   const accentColor = pipe ? pipeColor : `#${(def?.visual?.accent ?? def?.color ?? 0x3972aa).toString(16).padStart(6, '0')}`;
   const nodeStatus = getNodeStatus(item, items);
-  const currencyAmounts = Object.entries(item.state).filter(([key, value]) => key.startsWith('currency_') && Number(value) > 0)
-    .map(([key, value]) => ({ id: key.slice('currency_'.length), amount: Math.floor(Number(value)) }));
-  if (!currencyAmounts.length && Number(item.state.bitAmount) > 0) currencyAmounts.push({ id: 'bits', amount: Math.floor(Number(item.state.bitAmount)) });
+  const currencyAmounts = Object.entries(getCurrencyAmounts(item.state))
+    .filter(([, amount]) => amount > 0)
+    .map(([id, amount]) => ({ id, amount: Math.floor(amount) }));
   const storedTotal = currencyAmounts.reduce((sum, entry) => sum + entry.amount, 0);
   const currencyLabel = (id: string) => id === 'bits' ? 'Bits' : id.charAt(0).toUpperCase() + id.slice(1);
   const energy = Math.max(0, Number(item.state.energy) || 0), capacity = Math.max(0, Number(item.state.capacity) || 0);

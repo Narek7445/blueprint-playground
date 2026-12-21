@@ -2,13 +2,12 @@ import type { Direction, PlacedItem } from './types';
 import { arePipePortsConnected, pipePorts } from './pipes';
 import { getItem } from './registry';
 import { buildSpatialIndex, getAdjacentItems, getNeighbor, type SpatialIndex } from './spatialIndex';
+import { getCurrencyTotal } from './currency';
 
 export type NodeStatusTone = 'active' | 'idle' | 'attention';
 export interface NodeStatus { label: string; detail: string; tone: NodeStatusTone; connections?: number }
 
-const currencyTotal = (item: PlacedItem) => Object.entries(item.state)
-  .filter(([key, value]) => key.startsWith('currency_') && Number(value) > 0)
-  .reduce((sum, [, value]) => sum + Number(value), Math.max(0, Number(item.state.bitAmount) || 0));
+const currencyTotal = (item: PlacedItem) => getCurrencyTotal(item.state);
 
 function bitGeneratorHasEnergy(generator: PlacedItem, index: SpatialIndex) {
   const directSources = getAdjacentItems(generator, index).some(({ item }) =>

@@ -9,6 +9,7 @@ import { useEditorStore } from '../state/editorStore';
 import { getNodeStatus } from '../engine/nodeStatus';
 import { buildSpatialIndex, getNeighbor, querySpatialBounds } from '../engine/spatialIndex';
 import type { SpatialIndex } from '../engine/spatialIndex';
+import { getCurrencyTotal } from '../engine/currency';
 
 const SIDE_VECTOR: Record<Direction, { x: number; y: number }> = {
   0: { x: 0, y: -1 }, 1: { x: 1, y: 0 }, 2: { x: 0, y: 1 }, 3: { x: -1, y: 0 },
@@ -176,7 +177,7 @@ export default function PixiViewport() {
             continue;
           }
           if (item.itemType === 'storage') {
-            const amount = Object.entries(item.state).filter(([key]) => key.startsWith('currency_')).reduce((sum, [, value]) => sum + Math.max(0, Number(value) || 0), Math.max(0, Number(item.state.bitAmount) || 0)), capacity = Math.max(1, Number(item.state.capacity) || 1000);
+            const amount = getCurrencyTotal(item.state), capacity = Math.max(1, Number(item.state.capacity) || 1000);
             const ratio = Math.min(1, amount / capacity);
             graphic.roundRect(4, 4, TILE_SIZE - 8, TILE_SIZE - 8, 7).fill({ color: def.visual?.surface ?? 0xe7f3ff }).stroke({ color: selected ? DESIGN.canvas.selection : def.visual?.border ?? 0x3287c9, width: selected ? 2.5 : 1.5 });
             for (let row = 0; row < 3; row++) graphic.roundRect(12, 10 + row * 11, TILE_SIZE - 24, 7, 2).fill({ color: def.visual?.accent ?? 0x3287c9, alpha: 0.28 + ratio * 0.65 });
