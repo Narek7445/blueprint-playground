@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { getItems } from '../engine/registry';
 import { useEditorStore } from '../state/editorStore';
 
@@ -33,7 +34,8 @@ export default function Toolbar() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [inventoryOpen]);
 
-  return <div className="hotbar" onPointerDown={e => e.stopPropagation()}>
+  return <>
+  <div className="hotbar" onPointerDown={e => e.stopPropagation()}>
     <button className={tool === 'select' ? 'hotbar-slot select-slot active' : 'hotbar-slot select-slot'} onClick={() => setTool('select')} title="Select tool"><span className="hotbar-select-icon">↖</span><span>Select</span></button>
     <div className="hotbar-separator" />
     {items.filter(item => ['switch', 'energy-generator', 'battery', 'bit-generator', 'storage', 'collector', 'pipe'].includes(item.id)).map(item =>
@@ -42,7 +44,8 @@ export default function Toolbar() {
       </button>
     )}
     <button className={inventoryOpen ? 'inventory-button active' : 'inventory-button'} onClick={() => setInventoryOpen(open => !open)} aria-expanded={inventoryOpen}><span className="inventory-plus">+</span><span>Inventory</span></button>
-    {inventoryOpen && <div className="inventory-overlay" role="presentation" onPointerDown={event => { if (event.target === event.currentTarget) setInventoryOpen(false); }}>
+  </div>
+  {inventoryOpen && createPortal(<div className="inventory-overlay" role="presentation" onPointerDown={event => { if (event.target === event.currentTarget) setInventoryOpen(false); }}>
       <section className="inventory-dialog" role="dialog" aria-modal="true" aria-label="Inventory">
         <header className="inventory-dialog-header"><div><span className="inventory-eyebrow">BLUEPRINT PLAYGROUND</span><h2>Inventory</h2><p>Browse and select objects for your blueprint.</p></div><button className="inventory-close" onClick={() => setInventoryOpen(false)} aria-label="Close inventory">×</button></header>
         <label className="inventory-search"><span>⌕</span><input autoFocus value={search} onChange={event => setSearch(event.target.value)} placeholder="Search items..." aria-label="Search inventory" /><kbd>ESC</kbd></label>
@@ -55,6 +58,6 @@ export default function Toolbar() {
         </div>
         <footer className="inventory-dialog-footer"><span>{items.length} registered objects</span><span>Choose an object to start placing it</span></footer>
       </section>
-    </div>}
-  </div>;
+    </div>, document.body)}
+  </>;
 }
