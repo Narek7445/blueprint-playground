@@ -49,6 +49,7 @@ export default function Inspector({ onClose }: { onClose: () => void }) {
   }
   const def = getItem(item.itemType), generator = item.itemType === 'energy-generator', battery = item.itemType === 'battery', pipe = item.itemType === 'pipe', bitGenerator = item.itemType === 'bit-generator';
   const pipeColor = item.state.pipeType === 'item' ? '#2684d9' : '#8b5cf6';
+  const accentColor = pipe ? pipeColor : `#${(def?.color ?? 0x3972aa).toString(16).padStart(6, '0')}`;
   const nodeStatus = getNodeStatus(item, items);
   const currencyAmounts = Object.entries(item.state).filter(([key, value]) => key.startsWith('currency_') && Number(value) > 0)
     .map(([key, value]) => ({ id: key.slice('currency_'.length), amount: Math.floor(Number(value)) }));
@@ -58,8 +59,8 @@ export default function Inspector({ onClose }: { onClose: () => void }) {
   const energy = Math.max(0, Number(item.state.energy) || 0), capacity = Math.max(0, Number(item.state.capacity) || 0);
   const fill = capacity > 0 ? Math.min(100, energy / capacity * 100) : 0;
   const connected = nodeStatus.connections ?? 0;
-  return <aside className="inspector"><div className="inspector-topline"><span className="panel-title">CONTEXT</span><span className="inspector-count">1 SELECTED</span><button className="context-close" onClick={onClose} aria-label="Close context">×</button></div>
-    <div className="inspector-object"><span className="context-node-icon" style={{ color: `#${(def?.color ?? 0x8793a4).toString(16).padStart(6, "0")}` }}><NodeIcon itemId={item.itemType} /></span><div><strong>{def?.name}</strong><span>{def?.category ?? 'Object'}</span></div><button className="icon-button" onClick={onClose} title="Close context">×</button></div>
+  return <aside className="inspector" style={{ "--node-accent": accentColor } as React.CSSProperties}><div className="inspector-topline"><span className="panel-title">NODE CONTEXT</span><span className="inspector-count">1 SELECTED</span><button className="context-close" onClick={onClose} aria-label="Close context">×</button></div>
+    <div className="inspector-object"><span className="context-node-icon" style={{ color: `#${(def?.color ?? 0x8793a4).toString(16).padStart(6, "0")}` }}><NodeIcon itemId={item.itemType} /></span><div className="inspector-object-copy"><strong>{def?.name}</strong><span className="inspector-category">{def?.category ?? 'Object'}</span></div><button className="icon-button" onClick={onClose} title="Close context">×</button></div>
     <div className="inspector-description">{def?.description}</div>
     <Section title="LIVE STATUS"><div className="node-status-row"><span className={`node-status-indicator ${nodeStatus.tone}`} /><strong className={`node-status-label ${nodeStatus.tone}`}>{nodeStatus.label}</strong></div><p className="node-status-detail">{nodeStatus.detail}</p></Section>
     <Section title="TRANSFORM"><div className="property"><span>Position</span><strong>{item.x}, {item.y}</strong></div><div className="property"><span>Rotation</span><strong>{item.rotation * 90}°</strong></div><button className="wide-action" onClick={rotate} aria-label="Rotate selected node 90 degrees">Rotate node 90° <span>↻</span></button></Section>

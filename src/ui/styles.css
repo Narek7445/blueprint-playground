@@ -158,3 +158,45 @@ kbd{padding:2px 4px;border:1px solid #dce4ee;border-radius:4px;background:#fff;c
 .context-dialog .inspector-actions{position:static;margin:10px 0 0;padding:12px 0 0;background:#fff}
 @media(max-width:600px){.context-overlay{padding:10px}.context-dialog{max-height:calc(100dvh - 20px);border-radius:10px}.context-dialog .inspector{max-height:calc(100dvh - 20px);padding:0 14px 14px}}
 @media(prefers-reduced-motion:reduce){.context-overlay,.context-dialog{animation:none}}
+
+
+/* Item-accented context styling: stronger hierarchy, crisp contrast and restrained color. */
+.context-dialog{width:min(460px,100%);border-radius:10px;border-color:#e5eaf1;box-shadow:0 28px 90px rgba(27,43,63,.27)}
+.context-dialog .inspector{--node-accent:#3972aa;padding:0 22px 20px}
+.context-dialog .inspector-topline{height:52px;border-bottom:1px solid #edf0f4}
+.context-dialog .inspector-topline .panel-title{font-size:9px;font-weight:800;letter-spacing:1.25px;color:#63748b}
+.context-dialog .inspector-count{background:color-mix(in srgb,var(--node-accent) 11%,white);color:var(--node-accent);font-weight:700;border:1px solid color-mix(in srgb,var(--node-accent) 20%,white);border-radius:4px}
+.context-dialog .inspector-object{position:relative;margin:0 -22px 0;padding:20px 22px 15px;border:0;gap:13px;background:linear-gradient(105deg,color-mix(in srgb,var(--node-accent) 9%,white),#fff 72%)}
+.context-dialog .inspector-object:before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--node-accent)}
+.context-dialog .context-node-icon{width:50px;height:50px;border-radius:11px;border-color:color-mix(in srgb,var(--node-accent) 28%,white);background:color-mix(in srgb,var(--node-accent) 12%,white);box-shadow:0 4px 14px color-mix(in srgb,var(--node-accent) 12%,transparent)}
+.context-dialog .context-node-icon svg{width:32px;height:32px}
+.context-dialog .inspector-object-copy{gap:5px}
+.context-dialog .inspector-object-copy strong{font-size:17px;line-height:1.2;font-weight:800;letter-spacing:-.45px;color:var(--node-accent)}
+.context-dialog .inspector-category{width:max-content;padding:3px 7px;border-radius:3px;background:color-mix(in srgb,var(--node-accent) 10%,white);color:var(--node-accent);font:700 8px 'DM Mono',monospace;letter-spacing:.75px;text-transform:uppercase}
+.context-dialog .inspector-object>.icon-button{margin-left:auto;border:1px solid #e4e9f0;border-radius:5px;background:#fff;color:#8b98a8}
+.context-dialog .inspector-description{padding:0 0 14px;color:#69788c;font-size:10px;line-height:1.65;font-weight:500}
+.context-dialog .inspector-section{margin-top:10px;padding:0 12px 10px;border:1px solid #e8edf3;border-radius:6px;background:#fff;transition:border-color .18s,box-shadow .18s}
+.context-dialog .inspector-section:hover{border-color:color-mix(in srgb,var(--node-accent) 26%,#e8edf3);box-shadow:0 3px 12px color-mix(in srgb,var(--node-accent) 5%,transparent)}
+.context-dialog .inspector-section .settings-heading{display:flex;align-items:center;gap:8px;padding:13px 1px 9px;color:#687991;font-size:9px;font-weight:800;letter-spacing:1.05px}
+.context-dialog .inspector-section .settings-heading:before{content:'';width:6px;height:6px;border-radius:1px;background:var(--node-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--node-accent) 10%,white)}
+.context-dialog .inspector-section .property{min-height:38px;padding:0 2px;font-size:10px;font-weight:600;color:#7b899b}
+.context-dialog .inspector-section .property strong{font-size:10px;font-weight:800;color:color-mix(in srgb,var(--node-accent) 82%,#26364c)}
+.context-dialog .inspector-section .setting-field{padding:10px 2px;color:#65758a;font-size:10px;font-weight:700}
+.context-dialog .setting-input-wrap{height:37px;border-radius:5px;background:#fbfcfe}
+.context-dialog .setting-input-wrap input{font-weight:700}
+.context-dialog .setting-input-wrap:focus-within{border-color:color-mix(in srgb,var(--node-accent) 55%,white);box-shadow:0 0 0 3px color-mix(in srgb,var(--node-accent) 12%,white)}
+.context-dialog .energy-readout{padding:13px 2px}
+.context-dialog .energy-readout>div:first-child>span{font-weight:700;letter-spacing:.75px}
+.context-dialog .energy-readout>div:first-child>strong{font-size:13px;font-weight:800;color:var(--node-accent)}
+.context-dialog .energy-track{height:7px;border-radius:2px;background:#edf1f5}
+.context-dialog .energy-track span{background:var(--node-accent)!important;border-radius:2px;box-shadow:0 0 8px color-mix(in srgb,var(--node-accent) 30%,transparent)}
+.context-dialog .node-status-label{font-weight:800}
+.context-dialog .node-status-detail{font-size:10px;font-weight:500;color:#738197}
+.context-dialog .inspector-note{margin:8px 2px;padding:9px 10px;border-left:2px solid color-mix(in srgb,var(--node-accent) 60%,white);border-radius:0 4px 4px 0;background:color-mix(in srgb,var(--node-accent) 5%,white);color:#68788d;font-size:9px;font-weight:500;line-height:1.6}
+.context-dialog .wide-action{min-height:37px;margin:9px 0 3px;padding:0 11px;border-color:color-mix(in srgb,var(--node-accent) 25%,white);border-radius:5px;background:color-mix(in srgb,var(--node-accent) 8%,white);color:var(--node-accent);font-size:10px;font-weight:800;transition:transform .16s,background .16s,box-shadow .16s}
+.context-dialog .wide-action:hover:not(:disabled){transform:translateY(-1px);background:color-mix(in srgb,var(--node-accent) 13%,white);box-shadow:0 4px 12px color-mix(in srgb,var(--node-accent) 12%,transparent)}
+.context-dialog .toggle.on{border-color:color-mix(in srgb,var(--node-accent) 38%,white);background:color-mix(in srgb,var(--node-accent) 12%,white);color:var(--node-accent);font-weight:800}
+.context-dialog .inspector-actions{margin:13px -22px -20px;padding:13px 22px 16px;background:#fbfcfe;border-top:1px solid #edf0f4}
+.context-dialog .inspector-actions .danger{min-height:36px;border-radius:5px;font-weight:800}
+.context-dialog .context-close{border-radius:5px;font-weight:700}
+@media(max-width:600px){.context-dialog .inspector{padding:0 15px 16px}.context-dialog .inspector-object{margin:0 -15px;padding:17px 15px 13px}.context-dialog .inspector-actions{margin:13px -15px -16px;padding:12px 15px 14px}}
