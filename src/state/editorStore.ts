@@ -274,7 +274,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         for (const [currency] of sourceCurrencies) {
           let available = source.itemType === 'bit-generator'
             ? Math.max(0, Number(source.state.bitBuffer) || 0)
-            : Math.max(0, Number(source.state[`currency_${currency}`] ?? (currency === 'bits' ? source.state.bitAmount : 0)) || 0);
+            : Math.max(0, Number(getCurrencyAmounts(source.state)[currency]) || 0);
           if (available <= 0) continue;
           for (const route of routes) {
             if (available <= 0) break;
@@ -290,8 +290,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
             markFlow(route.segments);
             if (source.itemType === 'bit-generator') source.state.bitBuffer = Math.max(0, Number(source.state.bitBuffer) - moved);
             else {
-              if (currency === 'bits' && source.state[targetKey] === undefined && Number(source.state.bitAmount) > 0) {
-                source.state[targetKey] = Number(source.state.bitAmount);
+              if (currency === 'bits' && Number(source.state.bitAmount) > 0) {
+                if (!(Number(source.state[targetKey]) > 0)) source.state[targetKey] = Number(source.state.bitAmount);
                 delete source.state.bitAmount;
               }
               source.state[targetKey] = Math.max(0, Number(source.state[targetKey]) - moved);

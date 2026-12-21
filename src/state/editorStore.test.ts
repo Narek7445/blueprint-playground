@@ -73,4 +73,16 @@ describe('simulation integration', () => {
     expect(useEditorStore.getState().items[0].state.energy).toBe(15);
   });
 
+  it('transports legacy storage bits even when the current bits slot is zero', () => {
+    const storage = make('source-storage', 'storage', -1, 0, { capacity: 100, currency_bits: 0, bitAmount: 12 });
+    const pipe = make('pipe', 'pipe', 0, 0, { pipeType: 'item', pipeRoute: 'left-right', transferRate: 10 });
+    const collector = make('collector', 'collector', 1, 0, { currency_bits: 0 });
+    useEditorStore.setState({ items: [storage, pipe, collector] });
+    useEditorStore.getState().advanceEnergy(1);
+    const result = useEditorStore.getState().items;
+    expect(result.find(item => item.id === 'source-storage')?.state.currency_bits).toBe(2);
+    expect(result.find(item => item.id === 'source-storage')?.state.bitAmount).toBeUndefined();
+    expect(result.find(item => item.id === 'collector')?.state.currency_bits).toBe(10);
+  });
+
 });
