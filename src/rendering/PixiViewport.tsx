@@ -58,7 +58,7 @@ export default function PixiViewport() {
         layer.removeChildren().forEach(child => child.destroy());
         for (const item of state.items) {
           const def = getItems().find(entry => entry.id === item.itemType); if (!def) continue;
-          const graphic = new Graphics(), selected = state.selectedId === item.id;
+          const graphic = new Graphics(), selected = state.selectedIds.includes(item.id) || state.selectedId === item.id;
           if (item.itemType === 'pipe') {
             drawPipe(graphic, item, state.items, selected); layer.addChild(graphic); continue;
           }
