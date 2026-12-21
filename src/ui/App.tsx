@@ -8,6 +8,7 @@ import { useEditorStore } from '../state/editorStore';
 import PixiViewport from '../rendering/PixiViewport';
 import Toolbar from './Toolbar';
 import Inspector from './Inspector';
+import { formatNumber } from '../engine/formatNumber';
 
 export default function App() {
   const camera = useEditorStore(s => s.camera);
@@ -18,6 +19,7 @@ export default function App() {
   const selectAt = useEditorStore(s => s.selectAt);
   const clearSelection = useEditorStore(s => s.clearSelection);
   const itemsCount = useEditorStore(s => s.items.length);
+  const bits = useEditorStore(s => s.bits);
   const selectedCount = useEditorStore(s => s.selectedIds.length);
   const activeItemId = useEditorStore(s => s.activeItemId);
   const placePipePath = useEditorStore(s => s.placePipePath);
@@ -100,7 +102,7 @@ export default function App() {
   };
   const activeName = getItems().find(i => i.id === activeItemId)?.name ?? 'Item';
   return <main className="app-shell">
-    <header className="topbar"><div className="brand-mark">BP</div><div className="brand-copy"><strong>Blueprint Playground</strong><span>LOGIC SANDBOX</span></div><div className="topbar-spacer" /><div className="status-chip"><span />{itemsCount} OBJECTS</div><button className="top-action" onClick={() => setCamera({ x: 0, y: 0, zoom: 1 })}>Reset view</button></header>
+    <header className="topbar"><div className="brand-mark">BP</div><div className="brand-copy"><strong>Blueprint Playground</strong><span>LOGIC SANDBOX</span></div><div className="topbar-spacer" /><div className="currency-chip" title={bits.toFixed(3) + " bits"}><span className="currency-gem">◆</span><strong>{formatNumber(Math.floor(bits))}</strong><small>BITS</small></div><div className="status-chip"><span />{formatNumber(itemsCount)} OBJECTS</div><button className="top-action" onClick={() => setCamera({ x: 0, y: 0, zoom: 1 })}>Reset view</button></header>
     <div className="workspace"><section className="canvas-area">
       <div className="canvas-toolbar"><span>{activeTool === 'place' ? activeItemId === 'pipe' ? 'PIPE · HOLD + DRAG TO DRAW' : 'PLACE · ' + activeName : 'SELECT · SHIFT + CLICK TO MULTI-SELECT'}</span><span>{Math.round(camera.zoom * 100)}% ZOOM</span></div>
       <div className="canvas-interaction" ref={hostRef} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={finishPipePath} onPointerCancel={() => { pipePath.current = null; setPipePreview([]); drag.current = null; }} onWheel={onWheel}

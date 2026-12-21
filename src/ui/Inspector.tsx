@@ -1,6 +1,7 @@
 import { getItem } from '../engine/registry';
 import { PIPE_ROUTE_OPTIONS } from '../engine/pipes';
 import { useEditorStore } from '../state/editorStore';
+import { formatNumber } from '../engine/formatNumber';
 
 function NumberSetting({ label, value, suffix, onChange }: { label: string; value: number; suffix?: string; onChange: (value: number) => void }) {
   return <label className="setting-field"><span>{label}</span><div className="setting-input-wrap"><input type="number" min="0" step="any" value={Number.isFinite(value) ? value : 0} onChange={event => onChange(Math.max(0, Number(event.target.value) || 0))} /><small>{suffix}</small></div></label>;
@@ -39,11 +40,11 @@ export default function Inspector() {
           return <div className="property property-control" key={key}><label>{key}</label><strong>{same ? String(values[0]) : 'Mixed values'}</strong></div>;
         })}
       </Section>
-      <Section title="SELECTION"><div className="property"><span>Object types</span><strong>{new Set(selected.map(entry => entry.itemType)).size}</strong></div><div className="property"><span>Average position</span><strong>{(selected.reduce((n,e)=>n+e.x,0)/selected.length).toFixed(1)}, {(selected.reduce((n,e)=>n+e.y,0)/selected.length).toFixed(1)}</strong></div></Section>
+      <Section title="SELECTION"><div className="property"><span>Object types</span><strong>{new Set(selected.map(entry => entry.itemType)).size}</strong></div><div className="property"><span>Average position</span><strong>{formatNumber(selected.reduce((n,e)=>n+e.x,0)/selected.length)}, {formatNumber(selected.reduce((n,e)=>n+e.y,0)/selected.length)}</strong></div></Section>
       <div className="inspector-actions"><button onClick={rotate}>Rotate all</button><button onClick={clear}>Clear</button><button className="danger" onClick={remove}>Delete all</button></div>
     </aside>;
   }
-  const def = getItem(item.itemType), generator = item.itemType === 'energy-generator', battery = item.itemType === 'battery', pipe = item.itemType === 'pipe';
+  const def = getItem(item.itemType), generator = item.itemType === 'energy-generator', battery = item.itemType === 'battery', pipe = item.itemType === 'pipe', bitGenerator = item.itemType === 'bit-generator';
   const pipeColor = item.state.pipeType === 'item' ? '#2684d9' : '#8b5cf6';
   const energy = Math.max(0, Number(item.state.energy) || 0), capacity = Math.max(0, Number(item.state.capacity) || 0);
   const fill = capacity > 0 ? Math.min(100, energy / capacity * 100) : 0;
@@ -62,9 +63,26 @@ export default function Inspector() {
     {generator ? <Section title="GENERATOR SETTINGS">
       <NumberSetting label="Generation speed" value={Number(item.state.generationSpeed)} suffix="E / SEC" onChange={generationSpeed => update({ generationSpeed })} />
       <NumberSetting label="Energy capacity" value={capacity} suffix="ENERGY" onChange={capacity => update({ capacity })} />
-      <div className="energy-readout"><div><span>STORED ENERGY</span><strong>{energy.toFixed(1)} <small>/ {capacity.toFixed(1)}</small></strong></div><div className="energy-track"><span style={{ width: fill + '%' }} /></div></div>
+      <div className="energy-readout"><div><span>STORED ENERGY</span><strong>{formatNumber(energy)} <small>/ {formatNumber(capacity)}</small></strong></div><div className="energy-track"><span style={{ width: fill + '%' }} /></div></div>
     </Section> : null}
     {battery ? <Section title="BATTERY SETTINGS"><NumberSetting label="Energy capacity" value={capacity} suffix="ENERGY" onChange={capacity => update({ capacity })} /><div className="energy-readout"><div><span>STORED ENERGY</span><strong>{energy.toFixed(1)} <small>/ {capacity.toFixed(1)}</small></strong></div><div className="energy-track"><span style={{ width: fill + '%', background: '#0e9f9a' }} /></div></div><div className="inspector-note">Accepts energy from connected energy pipes and supplies stored energy to connected devices.</div></Section> : null}
+    {bitGenerator ? <Section title="BIT GENERATOR">
+      {(() => {
+        const adjacent = (candidate: typeof item) => Math.abs(candidate.x - item.x) + Math.abs(candidate.y - item.y) === 1;
+        const switchReady = items.some(candidate => candidate.itemType === 'switch' && candidate.state.enabled === true && adjacent(candidate));
+        const sources = items.filter(candidate => (candidate.itemType === 'energy-generator' || candidate.itemType === 'battery') && adjacent(candidate));
+        const available = sources.reduce((sum, source) => sum + Math.max(0, Number(source.state.energy) || 0), 0);
+        const active = switchReady && sources.length > 0 && available > 0;
+        return <>
+          <div className="property"><span>Production</span><strong>1 BIT / SEC</strong></div>
+          <div className="property"><span>Energy cost</span><strong>30 E / SEC</strong></div>
+          <div className="property"><span>Switch</span><strong>{switchReady ? 'ENABLED' : 'NOT CONNECTED'}</strong></div>
+          <div className="property"><span>Energy available</span><strong>{formatNumber(available)}</strong></div>
+          <div className="property"><span>Status</span><strong className={active ? 'production-active' : ''}>{active ? 'PRODUCING' : 'IDLE'}</strong></div>
+          <div className="inspector-note">Place an enabled Switch and an Energy Generator or charged Battery in adjacent tiles. Energy is consumed directly from the neighboring source.</div>
+        </>;
+      })()}
+    </Section> : null}
     {item.itemType === 'switch' ? <Section title="SWITCH SETTINGS"><label className="setting-field setting-inline"><span>Enabled</span><button className={item.state.enabled ? 'toggle on' : 'toggle'} onClick={() => update({enabled: !item.state.enabled})}>{item.state.enabled ? 'ON · 1' : 'OFF · 0'}</button></label></Section> : null}
     <div className="inspector-actions"><button className="danger" onClick={remove}>Delete object <kbd>DEL</kbd></button></div>
   </aside>;

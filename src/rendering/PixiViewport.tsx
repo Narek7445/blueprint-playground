@@ -69,6 +69,19 @@ export default function PixiViewport() {
             graphic.roundRect(TILE_SIZE / 2 - 6, 5, 12, 5, 2).fill({ color: 0x0e9f9a });
             if (ratio > 0) graphic.roundRect(11, TILE_SIZE - 12 - ratio * (TILE_SIZE - 26), TILE_SIZE - 22, ratio * (TILE_SIZE - 26), 3).fill({ color: 0x0e9f9a });
             graphic.moveTo(TILE_SIZE / 2, 15).lineTo(TILE_SIZE / 2, 25).stroke({ color: 0xffffff, width: 2.5, cap: 'round' });
+          } else if (item.itemType === 'bit-generator') {
+            graphic.roundRect(4, 4, TILE_SIZE - 8, TILE_SIZE - 8, 8).fill({ color: 0xfff4dc }).stroke({ color: selected ? DESIGN.canvas.selection : 0xc58a25, width: selected ? 2.5 : 1.5 });
+            graphic.roundRect(TILE_SIZE / 2 - 10, TILE_SIZE / 2 - 10, 20, 20, 4).fill({ color: 0xd69a32 });
+            for (let row = 0; row < 2; row++) for (let col = 0; col < 2; col++) {
+              graphic.rect(TILE_SIZE / 2 - 6 + col * 7, TILE_SIZE / 2 - 6 + row * 7, 4, 4).fill({ color: 0xffffff });
+            }
+            for (let pin = 0; pin < 2; pin++) {
+              const offset = TILE_SIZE / 2 - 5 + pin * 10;
+              graphic.moveTo(offset, 4).lineTo(offset, 1).stroke({ color: 0xc58a25, width: 2 });
+              graphic.moveTo(offset, TILE_SIZE - 4).lineTo(offset, TILE_SIZE - 1).stroke({ color: 0xc58a25, width: 2 });
+              graphic.moveTo(4, offset).lineTo(1, offset).stroke({ color: 0xc58a25, width: 2 });
+              graphic.moveTo(TILE_SIZE - 4, offset).lineTo(TILE_SIZE - 1, offset).stroke({ color: 0xc58a25, width: 2 });
+            }
           } else if (item.itemType === 'energy-generator') {
             const palette = { surface: 0xe1f6eb, border: 0x15945d, core: 0x16a36a, detail: 0xffffff };
             graphic.roundRect(3, 3, TILE_SIZE - 6, TILE_SIZE - 6, 10).fill(palette.surface).stroke({ color: selected ? DESIGN.canvas.selection : palette.border, width: selected ? 2.5 : 1.5 });

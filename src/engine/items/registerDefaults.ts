@@ -23,3 +23,9 @@ registerItem({
   category: 'Power', color: 0x0e9f9a, footprint: { width: 1, height: 1 },
   defaults: { capacity: 200, energy: 0, transferRate: 10 },
 });
+
+registerItem({
+  id: 'bit-generator', name: 'Bit Generator',
+  description: 'Generates 1 bit per second by consuming 30 energy per second while next to an enabled switch and an energy source.',
+  category: 'Production', color: 0xd69a32, footprint: { width: 1, height: 1 }, defaults: {},
+});

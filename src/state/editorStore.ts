@@ -4,7 +4,7 @@ import type { Cell, Direction, ItemId, ItemState, PlacedItem } from '../engine/t
 import { arePipePortsConnected, pipePorts } from '../engine/pipes';
 
 interface EditorState {
-  items: PlacedItem[]; pipePreview: Cell[]; setPipePreview: (cells: Cell[]) => void; selectedId: string | null; selectedIds: string[]; activeTool: 'place' | 'select'; activeItemId: ItemId;
+  items: PlacedItem[]; bits: number; pipePreview: Cell[]; setPipePreview: (cells: Cell[]) => void; selectedId: string | null; selectedIds: string[]; activeTool: 'place' | 'select'; activeItemId: ItemId;
   camera: { x: number; y: number; zoom: number };
   placeItem: (x: number, y: number) => void; placePipePath: (cells: Cell[]) => void; selectAt: (x: number, y: number) => void;
   toggleSelectionAt: (x: number, y: number, additive?: boolean) => void;
@@ -16,7 +16,7 @@ interface EditorState {
 }
 let nextId = 1;
 export const useEditorStore = create<EditorState>((set, get) => ({
-  items: [], pipePreview: [], setPipePreview: cells => set({ pipePreview: cells }), selectedId: null, selectedIds: [], activeTool: 'place', activeItemId: 'switch', camera: { x: 0, y: 0, zoom: 1 },
+  items: [], bits: 0, pipePreview: [], setPipePreview: cells => set({ pipePreview: cells }), selectedId: null, selectedIds: [], activeTool: 'place', activeItemId: 'switch', camera: { x: 0, y: 0, zoom: 1 },
   placeItem: (x, y) => {
     const { activeItemId, items } = get(); const def = getItem(activeItemId);
     if (!def || items.some(item => item.x === x && item.y === y)) return;
@@ -170,7 +170,33 @@ export const useEditorStore = create<EditorState>((set, get) => ({
           changed = true;
         }
       }
-      return changed ? { items } : state;
+      // Bit Generators require an enabled adjacent switch and an adjacent energy source.
+      let bits = state.bits;
+      for (const bitGenerator of items.filter(item => item.itemType === 'bit-generator')) {
+        const adjacent = (candidate: PlacedItem) => Math.abs(candidate.x - bitGenerator.x) + Math.abs(candidate.y - bitGenerator.y) === 1;
+        const hasEnabledSwitch = items.some(candidate => candidate.itemType === 'switch' && candidate.state.enabled === true && adjacent(candidate));
+        if (!hasEnabledSwitch) continue;
+        const sources = items.filter(candidate =>
+          (candidate.itemType === 'energy-generator' || candidate.itemType === 'battery') && adjacent(candidate),
+        );
+        if (!sources.length) continue;
+        let energyNeeded = 30 * deltaSeconds;
+        let energyConsumed = 0;
+        for (const source of sources) {
+          if (energyNeeded <= 0) break;
+          const available = Math.max(0, Number(source.state.energy) || 0);
+          const consumed = Math.min(available, energyNeeded);
+          if (consumed <= 0) continue;
+          source.state.energy = available - consumed;
+          energyNeeded -= consumed;
+          energyConsumed += consumed;
+        }
+        if (energyConsumed > 0) {
+          bits += energyConsumed / 30;
+          changed = true;
+        }
+      }
+      return changed ? { items, bits } : state;
     });
   },
   setActiveItem: id => set({ activeItemId: id, activeTool: 'place' }),
