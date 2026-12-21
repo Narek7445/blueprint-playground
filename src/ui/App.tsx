@@ -139,8 +139,8 @@ export default function App() {
         <PixiViewport />{marquee ? <div className="selection-marquee" style={marquee} /> : null}<div className="canvas-crosshair" />
       </div>
       <div className="canvas-footer"><span>SCROLL TO ZOOM</span><span>SPACE + DRAG TO PAN</span><span>SHIFT + DRAG SELECT</span><span>E PIPE TYPE</span><span>DEL DELETE</span></div>
-      <Toolbar />
-    </section><Inspector /></div>
+      <Toolbar /><Inspector />
+    </section></div>
     <footer className="bottom-bar"><span>ENGINE <b>ONLINE</b></span><span>GRID {TILE_SIZE} × {TILE_SIZE}</span><span>{selectedCount ? selectedCount + ' SELECTED' : 'NO SELECTION'}</span><span className="version">FOUNDATION BUILD 0.3.0</span></footer>
   </main>;
 }

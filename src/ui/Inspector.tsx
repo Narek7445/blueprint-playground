@@ -3,6 +3,7 @@ import { PIPE_ROUTE_OPTIONS } from '../engine/pipes';
 import { useEditorStore } from '../state/editorStore';
 import { formatNumber } from '../engine/formatNumber';
 import CurrencyIcon from './CurrencyIcon';
+import NodeIcon from './NodeIcon';
 import { getNodeStatus } from '../engine/nodeStatus';
 
 function NumberSetting({ label, value, suffix, onChange }: { label: string; value: number; suffix?: string; onChange: (value: number) => void }) {
@@ -17,12 +18,12 @@ export default function Inspector() {
   const selected = items.filter(item => selectedIds.includes(item.id));
   const item = selected[0];
   const update = useEditorStore(s => s.updateSelectedState), rotate = useEditorStore(s => s.rotateSelected), remove = useEditorStore(s => s.deleteSelected), clear = useEditorStore(s => s.clearSelection), collectFromNode = useEditorStore(s => s.collectFromNode);
-  if (!item) return <aside className="inspector"><div className="inspector-topline"><span className="panel-title">PROPERTIES</span><span className="inspector-count">0 SELECTED</span></div><div className="empty-inspector"><div className="empty-inspector-icon">↖</div><strong>Nothing selected</strong><span>Select an object on the board to edit its properties. Hold Shift to select multiple objects.</span></div><div className="inspector-shortcuts"><span>SHIFT + CLICK <b>Multi-select</b></span><span>CTRL + A <b>Select all</b></span><span>ESC <b>Clear selection</b></span></div></aside>;
+  if (!item) return <aside className="inspector"><div className="inspector-topline"><span className="panel-title">CONTEXT</span><span className="inspector-count">0 SELECTED</span></div><div className="empty-inspector"><div className="empty-inspector-icon"><NodeIcon itemId="switch" /></div><strong>No node selected</strong><span>Select a node on the board to inspect its status and configure its behavior.</span></div><div className="inspector-shortcuts"><span>SHIFT + CLICK <b>Multi-select</b></span><span>CTRL + A <b>Select all</b></span><span>ESC <b>Clear selection</b></span></div></aside>;
   if (selected.length > 1) {
     const sharedKeys = Object.keys(item.state).filter(key => selected.every(entry => Object.prototype.hasOwnProperty.call(entry.state, key)));
     const commonTypes = selected.every(entry => entry.itemType === item.itemType);
-    return <aside className="inspector"><div className="inspector-topline"><span className="panel-title">PROPERTIES</span><span className="inspector-count">{selected.length} SELECTED</span></div>
-      <div className="multi-selection-card"><div className="multi-selection-icon">▦</div><div><strong>{selected.length} objects selected</strong><span>{commonTypes ? getItem(item.itemType)?.name + ' objects' : 'Mixed object types'}</span></div></div>
+    return <aside className="inspector"><div className="inspector-topline"><span className="panel-title">CONTEXT</span><span className="inspector-count">{selected.length} SELECTED</span></div>
+      <div className="multi-selection-card"><div className="multi-selection-icons">{[...new Set(selected.map(entry => entry.itemType))].slice(0,4).map(type => { const node = getItem(type); return <span key={type} style={{ color: `#${(node?.color ?? 0x8793a4).toString(16).padStart(6, "0")}` }}><NodeIcon itemId={type} /></span>; })}</div><div><strong>{selected.length} objects selected</strong><span>{commonTypes ? getItem(item.itemType)?.name + ' objects' : 'Mixed object types'}</span></div></div>
       <Section title="BULK CONFIGURATION">
         {commonTypes && item.itemType === 'pipe' ? <>
           <label className="setting-field"><span>Transport type</span><select className="pipe-type-select" value={String(item.state.pipeType ?? 'energy')} onChange={event => update({ pipeType: event.target.value })}><option value="energy">Energy</option><option value="item">Items</option></select></label>
@@ -57,8 +58,8 @@ export default function Inspector() {
   const energy = Math.max(0, Number(item.state.energy) || 0), capacity = Math.max(0, Number(item.state.capacity) || 0);
   const fill = capacity > 0 ? Math.min(100, energy / capacity * 100) : 0;
   const connected = nodeStatus.connections ?? 0;
-  return <aside className="inspector"><div className="inspector-topline"><span className="panel-title">PROPERTIES</span><span className="inspector-count">1 SELECTED</span></div>
-    <div className="inspector-object"><span className="object-color" style={{background:'#'+(def?.color ?? 0x8793a4).toString(16).padStart(6,'0')}}/><div><strong>{def?.name}</strong><span>{def?.category ?? 'Object'}</span></div><button className="icon-button" onClick={clear} title="Deselect">×</button></div>
+  return <aside className="inspector"><div className="inspector-topline"><span className="panel-title">CONTEXT</span><span className="inspector-count">1 SELECTED</span></div>
+    <div className="inspector-object"><span className="context-node-icon" style={{ color: `#${(def?.color ?? 0x8793a4).toString(16).padStart(6, "0")}` }}><NodeIcon itemId={item.itemType} /></span><div><strong>{def?.name}</strong><span>{def?.category ?? 'Object'}</span></div><button className="icon-button" onClick={clear} title="Deselect">×</button></div>
     <div className="inspector-description">{def?.description}</div>
     <Section title="LIVE STATUS"><div className="node-status-row"><span className={`node-status-indicator ${nodeStatus.tone}`} /><strong className={`node-status-label ${nodeStatus.tone}`}>{nodeStatus.label}</strong></div><p className="node-status-detail">{nodeStatus.detail}</p></Section>
     <Section title="TRANSFORM"><div className="property"><span>Position</span><strong>{item.x}, {item.y}</strong></div><div className="property"><span>Rotation</span><strong>{item.rotation * 90}°</strong></div><button className="wide-action" onClick={rotate} aria-label="Rotate selected node 90 degrees">Rotate node 90° <span>↻</span></button></Section>

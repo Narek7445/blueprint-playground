@@ -133,3 +133,16 @@ kbd{padding:2px 4px;border:1px solid #dce4ee;border-radius:4px;background:#fff;c
 .inspector-actions{position:sticky;bottom:-18px;margin:10px -14px -18px;padding:12px 14px 14px;background:linear-gradient(180deg,rgba(255,255,255,.88),#fff 24%);border-top:1px solid #edf0f4}
 .inspector-actions .danger{min-height:34px;font-weight:700}
 @media(max-width:520px){.inspector-actions{bottom:-18px}}
+
+/* Floating context frame replaces the fixed right-side inspector. */
+.canvas-area{position:relative}
+.inspector{position:absolute;z-index:8;top:48px;right:16px;bottom:16px;width:286px;max-height:calc(100% - 64px);overflow-y:auto;border:1px solid #dfe6ef;border-radius:14px;box-shadow:0 12px 36px rgba(36,54,76,.13);background:rgba(255,255,255,.97);backdrop-filter:blur(14px);padding:0 14px 18px}
+.inspector-topline{position:sticky;top:0;z-index:2;background:rgba(255,255,255,.97);backdrop-filter:blur(14px)}
+.context-node-icon{width:42px;height:42px;flex:none;display:grid;place-items:center;border:1px solid color-mix(in srgb,currentColor 32%,#dfe6ef);border-radius:12px;background:color-mix(in srgb,currentColor 10%,white)}
+.context-node-icon svg{display:block;width:30px;height:30px}
+.multi-selection-icons{display:flex;align-items:center;gap:4px;flex:none}
+.multi-selection-icons span{width:34px;height:34px;display:grid;place-items:center;border:1px solid color-mix(in srgb,currentColor 30%,#dfe6ef);border-radius:9px;background:color-mix(in srgb,currentColor 9%,white)}
+.multi-selection-icons svg{width:24px;height:24px;display:block}
+.empty-inspector-icon svg{width:25px;height:25px;display:block}
+@media(max-width:760px){.inspector{width:270px;right:10px;top:44px;bottom:10px;max-height:calc(100% - 54px)}}
+@media(max-width:520px){.inspector{display:block;position:absolute;z-index:8;right:8px;top:48px;bottom:8px;width:min(286px,calc(100% - 16px));max-height:calc(100% - 56px);box-shadow:0 10px 30px rgba(36,54,76,.18)}}
