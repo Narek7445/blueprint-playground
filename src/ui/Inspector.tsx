@@ -1,5 +1,6 @@
 import { getItem } from '../engine/registry';
-import { PIPE_ROUTE_OPTIONS } from '../engine/pipes';
+import { PipeRouteGrid } from './PipeRouteGrid';
+import { PipeTypeTiles } from './PipeTypeTiles';
 import { useEditorStore } from '../state/editorStore';
 import { formatNumber } from '../engine/formatNumber';
 import CurrencyIcon from './CurrencyIcon';
@@ -28,8 +29,8 @@ export default function Inspector({ onClose }: { onClose: () => void }) {
       <div className="multi-selection-card"><div className="multi-selection-icons">{[...new Set(selected.map(entry => entry.itemType))].slice(0,4).map(type => { const node = getItem(type); return <span key={type} style={{ color: `#${(node?.color ?? 0x8793a4).toString(16).padStart(6, "0")}` }}><NodeIcon itemId={type} /></span>; })}</div><div><strong>{selected.length} objects selected</strong><span>{commonTypes ? getItem(item.itemType)?.name + ' objects' : 'Mixed object types'}</span></div></div>
       <Section title="BULK CONFIGURATION">
         {commonTypes && item.itemType === 'pipe' ? <>
-          <label className="setting-field"><span>Transport type</span><select className="pipe-type-select" value={String(item.state.pipeType ?? 'energy')} onChange={event => update({ pipeType: event.target.value })}><option value="energy">Energy</option><option value="item">Items</option></select></label>
-          <label className="setting-field"><span>Flow route</span><select className="pipe-type-select" value={String(item.state.pipeRoute ?? 'left-right')} onChange={event => update({ pipeRoute: event.target.value })}>{PIPE_ROUTE_OPTIONS.map(route => <option key={route.value} value={route.value}>{route.label}</option>)}</select></label>
+          <div className="setting-field pipe-setting-field"><span>Transport type</span><PipeTypeTiles value={String(item.state.pipeType ?? 'energy')} onChange={pipeType => update({ pipeType })} /></div>
+          <div className="setting-field pipe-setting-field"><span>Flow route</span><PipeRouteGrid value={String(item.state.pipeRoute ?? 'left-right')} pipeType={String(item.state.pipeType ?? 'energy')} onChange={pipeRoute => update({ pipeRoute })} /></div>
           <NumberSetting label="Transfer speed" value={Number(item.state.transferRate ?? 10)} suffix={item.state.pipeType === "item" ? "ITEMS / SEC" : "E / SEC"} onChange={transferRate => update({ transferRate })} />
         </> : null}
         {commonTypes && item.itemType === 'energy-generator' ? <>
@@ -67,8 +68,8 @@ export default function Inspector({ onClose }: { onClose: () => void }) {
     <Section title="LIVE STATUS"><div className="node-status-row"><span className={`node-status-indicator ${nodeStatus.tone}`} /><strong className={`node-status-label ${nodeStatus.tone}`}>{nodeStatus.label}</strong></div><p className="node-status-detail">{nodeStatus.detail}</p></Section>
     <Section title="TRANSFORM"><div className="property"><span>Position</span><strong>{item.x}, {item.y}</strong></div><div className="property"><span>Rotation</span><strong>{item.rotation * 90}°</strong></div><button className="wide-action" onClick={rotate} aria-label="Rotate selected node 90 degrees">Rotate node 90° <span>↻</span></button></Section>
     {pipe ? <Section title="PIPE CONFIGURATION">
-      <label className="setting-field"><span>Transport type</span><select className="pipe-type-select" value={String(item.state.pipeType ?? 'energy')} onChange={event => update({ pipeType: event.target.value })}><option value="energy">Energy</option><option value="item">Items</option></select></label>
-      <label className="setting-field"><span>Flow route</span><select className="pipe-type-select" value={String(item.state.pipeRoute ?? 'left-right')} onChange={event => update({ pipeRoute: event.target.value })}>{PIPE_ROUTE_OPTIONS.map(route => <option key={route.value} value={route.value}>{route.label}</option>)}</select></label>
+      <div className="setting-field pipe-setting-field"><span>Transport type</span><PipeTypeTiles value={String(item.state.pipeType ?? 'energy')} onChange={pipeType => update({ pipeType })} /></div>
+      <div className="setting-field pipe-setting-field"><span>Flow route</span><PipeRouteGrid value={String(item.state.pipeRoute ?? 'left-right')} pipeType={String(item.state.pipeType ?? 'energy')} onChange={pipeRoute => update({ pipeRoute })} /></div>
           <NumberSetting label="Transfer speed" value={Number(item.state.transferRate ?? 10)} suffix={item.state.pipeType === 'item' ? 'ITEMS / SEC' : 'E / SEC'} onChange={transferRate => update({ transferRate })} />
       <div className="pipe-type-preview"><span style={{ background: pipeColor }} />{item.state.pipeType === 'item' ? 'ITEM PIPE · BLUE' : 'ENERGY PIPE · PURPLE'}</div>
       <div className="property"><span>Matching pipe segments</span><strong>{connected}</strong></div><div className="inspector-note">Press E to cycle transport types. Matching ports connect automatically.</div>

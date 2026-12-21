@@ -178,7 +178,13 @@ export function buildPipePlacementPlan(cells: Cell[], existingItems: PlacedItem[
       const neighbor = getNeighbor(anchor, side, index);
       return neighbor?.itemType === 'pipe' && pipePorts(neighbor).includes(((side + 2) % 4) as Direction) ? neighbor : undefined;
     });
-    const pipeType = String(adjacentPipes.find(Boolean)?.state.pipeType ?? defaultPipeType);
+    const fromNeighbor = getNeighbor(anchor, from, index);
+    const sourceType = fromNeighbor?.itemType === 'energy-generator' || fromNeighbor?.itemType === 'battery'
+      ? 'energy'
+      : fromNeighbor?.itemType === 'bit-generator' || fromNeighbor?.itemType === 'storage' || fromNeighbor?.itemType === 'collector'
+        ? 'item'
+        : undefined;
+    const pipeType = String(sourceType ?? adjacentPipes.find(Boolean)?.state.pipeType ?? defaultPipeType);
     const ports = new Set<Direction>([from, to]);
     for (const side of [0, 1, 2, 3] as Direction[]) {
       if (ports.has(side)) continue;

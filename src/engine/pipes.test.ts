@@ -37,6 +37,22 @@ describe('pipe topology', () => {
     expect(plan[0].pipeType).toBe('item');
     expect(plan[0].pipeRoute).toBe('tee-left');
   });
+
+  it('detects item and energy pipe types from the block the route starts at', () => {
+    const itemSource = node('item-source', 'bit-generator', -1, 0);
+    const energySource = node('energy-source', 'energy-generator', -1, 2);
+    const itemPlan = buildPipePlacementPlan([{ x: 0, y: 0 }], [itemSource]);
+    const energyPlan = buildPipePlacementPlan([{ x: 0, y: 2 }], [energySource]);
+    expect(itemPlan[0].pipeType).toBe('item');
+    expect(energyPlan[0].pipeType).toBe('energy');
+  });
+  it('prefers a connected source block over a neighboring pipe default', () => {
+    const itemSource = node('item-source', 'storage', -1, 0);
+    const energyPipe = node('energy-pipe', 'pipe', 1, 0);
+    energyPipe.state.pipeType = 'energy';
+    const plan = buildPipePlacementPlan([{ x: 0, y: 0 }], [itemSource, energyPipe]);
+    expect(plan[0].pipeType).toBe('item');
+  });
   it('does not route through a pipe with a different transport type', () => {
     const source = node('source', 'bit-generator', -1, 0);
     const pipe = node('pipe', 'pipe', 0, 0);
