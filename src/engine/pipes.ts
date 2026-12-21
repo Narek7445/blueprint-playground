@@ -159,6 +159,7 @@ export function buildPipePlacementPlan(cells: Cell[], existingItems: PlacedItem[
     visited.add(key);
     path.push(cell);
   }
+  if (!path.length) return [];
   const index = buildSpatialIndex(existingItems);
   const directionBetween = (a: Cell, b: Cell): Direction => {
     if (b.x > a.x) return 1;

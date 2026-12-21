@@ -38,6 +38,18 @@ describe('pipe topology', () => {
     expect(plan[0].pipeRoute).toBe('tee-left');
   });
 
+  it('returns an empty plan when a drag starts and ends on occupied cells', () => {
+    const occupied = node('occupied', 'switch', 0, 0);
+    expect(buildPipePlacementPlan([{ x: 0, y: 0 }], [occupied])).toEqual([]);
+  });
+  it('skips occupied starting cells and still plans the remaining drag path', () => {
+    const source = node('source', 'bit-generator', -1, 0);
+    const occupied = node('occupied', 'switch', 0, 0);
+    const plan = buildPipePlacementPlan([{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 }], [source, occupied]);
+    expect(plan.map(cell => [cell.x, cell.y])).toEqual([[1, 0], [2, 0]]);
+    expect(plan.every(cell => cell.pipeType === 'item')).toBe(true);
+  });
+
   it('detects item and energy pipe types from the block the route starts at', () => {
     const itemSource = node('item-source', 'bit-generator', -1, 0);
     const energySource = node('energy-source', 'energy-generator', -1, 2);
