@@ -40,17 +40,19 @@ export default function App() {
   }, [camera]);
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
-      if (e.code === 'Digit1' || e.code === 'Numpad1') useEditorStore.getState().setTool('select');
-      if (e.key === 'Delete' || e.key === 'Backspace') useEditorStore.getState().deleteSelected();
-      if (e.key.toLowerCase() === 'e' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (e.code === 'KeyE' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
         const state = useEditorStore.getState();
         const selected = state.items.filter(item => state.selectedIds.includes(item.id) || (!state.selectedIds.length && item.id === state.selectedId));
         if (selected.some(item => item.itemType === 'pipe')) {
           e.preventDefault();
+          e.stopPropagation();
           state.cycleSelectedPipeType();
+          return;
         }
       }
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.code === 'Digit1' || e.code === 'Numpad1') useEditorStore.getState().setTool('select');
+      if (e.key === 'Delete' || e.key === 'Backspace') useEditorStore.getState().deleteSelected();
       if (e.key === 'Escape') clearSelection();
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') { e.preventDefault(); useEditorStore.getState().selectAll(); }
       if (e.code === 'Space') document.body.classList.add('space-pan');
