@@ -3,31 +3,54 @@ import { Application, Container, Graphics } from 'pixi.js';
 import { getItems } from '../engine/registry';
 import { TILE_SIZE } from '../engine/geometry';
 import { DESIGN } from '../engine/designSystem';
+import { pipePorts, arePipePortsConnected, pipeRouteSides } from '../engine/pipes';
+import type { Direction, PlacedItem } from '../engine/types';
 import { useEditorStore } from '../state/editorStore';
 
+const SIDE_VECTOR: Record<Direction, { x: number; y: number }> = {
+  0: { x: 0, y: -1 }, 1: { x: 1, y: 0 }, 2: { x: 0, y: 1 }, 3: { x: -1, y: 0 },
+};
+function drawPipe(graphic: Graphics, item: PlacedItem, allItems: PlacedItem[], selected: boolean) {
+  const itemPipe = item.state.pipeType === 'item';
+  const color = itemPipe ? 0x2684d9 : 0x8b5cf6, pale = itemPipe ? 0xe6f2ff : 0xf0eaff;
+  const center = TILE_SIZE / 2, edge = 2, ports = pipePorts(item);
+  const sides = pipeRouteSides(item);
+  const connected = (side: Direction) => allItems.some(other =>
+    other.id !== item.id && arePipePortsConnected(item, side, other, ((side + 2) % 4) as Direction));
+  graphic.lineStyle?.();
+  graphic.circle(center, center, 11).fill({ color: pale }).stroke({ color: selected ? DESIGN.canvas.selection : color, width: selected ? 2.5 : 1.5 });
+  for (const side of ports) {
+    const vector = SIDE_VECTOR[side], endX = center + vector.x * (center - edge), endY = center + vector.y * (center - edge);
+    graphic.moveTo(center, center).lineTo(endX, endY).stroke({ color, width: 13, cap: 'round' });
+    graphic.circle(endX, endY, connected(side) ? 5 : 4).fill({ color: connected(side) ? 0xffffff : color })
+      .stroke({ color, width: connected(side) ? 2 : 1 });
+  }
+  if (sides) {
+    const v = SIDE_VECTOR[sides.to], tipX = center + v.x * 13, tipY = center + v.y * 13;
+    const backX = tipX - v.x * 7, backY = tipY - v.y * 7;
+    const perpX = -v.y * 4, perpY = v.x * 4;
+    graphic.moveTo(tipX, tipY).lineTo(backX + perpX, backY + perpY).lineTo(backX - perpX, backY - perpY).closePath().fill({ color: 0xffffff });
+  } else {
+    graphic.circle(center, center, 5).fill({ color: 0xffffff }).stroke({ color, width: 2 });
+  }
+  graphic.position.set(item.x * TILE_SIZE, item.y * TILE_SIZE);
+}
 export default function PixiViewport() {
   const hostRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const host = hostRef.current;
-    if (!host) return;
-    let disposed = false;
-    let app: Application | undefined;
-    let unsubscribe: (() => void) | undefined;
+    const host = hostRef.current; if (!host) return;
+    let disposed = false, app: Application | undefined, unsubscribe: (() => void) | undefined;
     void (async () => {
-      const instance = new Application();
-      app = instance;
+      const instance = new Application(); app = instance;
       await instance.init({ background: '#f7f9fc', antialias: true, resolution: Math.min(window.devicePixelRatio || 1, 2), autoDensity: true, resizeTo: host });
       if (disposed) { instance.destroy(true); return; }
       host.appendChild(instance.canvas);
-      const world = new Container();
-      instance.stage.addChild(world);
+      const world = new Container(); instance.stage.addChild(world);
       const grid = new Graphics();
       for (let x = -80; x <= 80; x++) grid.moveTo(x * TILE_SIZE, -80 * TILE_SIZE).lineTo(x * TILE_SIZE, 80 * TILE_SIZE);
       for (let y = -80; y <= 80; y++) grid.moveTo(-80 * TILE_SIZE, y * TILE_SIZE).lineTo(80 * TILE_SIZE, y * TILE_SIZE);
-      grid.stroke({ color: DESIGN.canvas.grid, alpha: 1, width: 1 });
-      world.addChild(grid);
-      const layer = new Container();
-      world.addChild(layer);
+      grid.stroke({ color: DESIGN.canvas.grid, alpha: 1, width: 1 }); world.addChild(grid);
+      const layer = new Container(); world.addChild(layer);
       const draw = () => {
         if (disposed) return;
         const state = useEditorStore.getState();
@@ -35,46 +58,27 @@ export default function PixiViewport() {
         world.scale.set(state.camera.zoom);
         layer.removeChildren().forEach(child => child.destroy());
         for (const item of state.items) {
-          const def = getItems().find(entry => entry.id === item.itemType);
-          if (!def) continue;
-          const graphic = new Graphics();
-          const selected = state.selectedId === item.id;
+          const def = getItems().find(entry => entry.id === item.itemType); if (!def) continue;
+          const graphic = new Graphics(), selected = state.selectedId === item.id;
           if (item.itemType === 'pipe') {
-            const color = item.state.pipeType === 'item' ? 0x2684d9 : 0x8b5cf6;
-            const pale = item.state.pipeType === 'item' ? 0xe6f2ff : 0xf0eaff;
-            const center = TILE_SIZE / 2;
-            graphic.roundRect(center - 8, 5, 16, TILE_SIZE - 10, 7).fill({ color: pale })
-              .stroke({ color: selected ? DESIGN.canvas.selection : color, width: selected ? 2.5 : 1.5 });
-            graphic.roundRect(5, center - 8, TILE_SIZE - 10, 16, 7).fill({ color: pale })
-              .stroke({ color: selected ? DESIGN.canvas.selection : color, width: selected ? 2.5 : 1.5 });
-            graphic.circle(center, center, 8).fill({ color }).stroke({ color: 0xffffff, width: 2 });
-            graphic.position.set(item.x * TILE_SIZE, item.y * TILE_SIZE);
-            graphic.rotation = item.rotation * Math.PI / 2;
-            layer.addChild(graphic);
-            continue;
+            drawPipe(graphic, item, state.items, selected); layer.addChild(graphic); continue;
           }
           if (item.itemType === 'energy-generator') {
             const palette = { surface: 0xe1f6eb, border: 0x15945d, core: 0x16a36a, detail: 0xffffff };
-            graphic.roundRect(3, 3, TILE_SIZE - 6, TILE_SIZE - 6, 10).fill(palette.surface)
-              .stroke({ color: selected ? DESIGN.canvas.selection : palette.border, width: selected ? 2.5 : 1.5 });
+            graphic.roundRect(3, 3, TILE_SIZE - 6, TILE_SIZE - 6, 10).fill(palette.surface).stroke({ color: selected ? DESIGN.canvas.selection : palette.border, width: selected ? 2.5 : 1.5 });
             graphic.circle(TILE_SIZE / 2, TILE_SIZE / 2, 11).fill(palette.core);
             graphic.moveTo(TILE_SIZE / 2, 12).lineTo(TILE_SIZE / 2, TILE_SIZE / 2 - 4).lineTo(TILE_SIZE / 2 + 9, TILE_SIZE / 2 + 7).stroke({ color: palette.detail, width: 2.5, cap: 'round', join: 'round' });
           } else {
-            const enabled = item.state.enabled === true;
-            const palette = enabled ? DESIGN.switch.enabled : DESIGN.switch.disabled;
-            graphic.roundRect(DESIGN.switch.inset, DESIGN.switch.inset, TILE_SIZE - DESIGN.switch.inset * 2, TILE_SIZE - DESIGN.switch.inset * 2, DESIGN.switch.cornerRadius)
-              .fill({ color: palette.surface })
-              .stroke({ color: selected ? DESIGN.canvas.selection : palette.border, width: selected ? 2.5 : 1.25 });
+            const enabled = item.state.enabled === true, palette = enabled ? DESIGN.switch.enabled : DESIGN.switch.disabled;
+            graphic.roundRect(DESIGN.switch.inset, DESIGN.switch.inset, TILE_SIZE - DESIGN.switch.inset * 2, TILE_SIZE - DESIGN.switch.inset * 2, DESIGN.switch.cornerRadius).fill({ color: palette.surface }).stroke({ color: selected ? DESIGN.canvas.selection : palette.border, width: selected ? 2.5 : 1.25 });
             graphic.circle(TILE_SIZE / 2, TILE_SIZE / 2, DESIGN.switch.radius).fill({ color: palette.indicator });
             graphic.circle(TILE_SIZE / 2, TILE_SIZE / 2, DESIGN.switch.centerRadius).fill({ color: palette.center });
           }
           graphic.position.set(item.x * TILE_SIZE, item.y * TILE_SIZE);
-          graphic.rotation = item.rotation * Math.PI / 2;
-          layer.addChild(graphic);
+          graphic.rotation = item.rotation * Math.PI / 2; layer.addChild(graphic);
         }
       };
-      draw();
-      unsubscribe = useEditorStore.subscribe(draw);
+      draw(); unsubscribe = useEditorStore.subscribe(draw);
     })();
     return () => { disposed = true; unsubscribe?.(); if (app) app.destroy({ removeView: true }, { children: true }); host.replaceChildren(); };
   }, []);
