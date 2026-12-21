@@ -4,6 +4,7 @@ import { PipeTypeTiles } from './PipeTypeTiles';
 import { useEditorStore } from '../state/editorStore';
 import { formatNumber } from '../engine/formatNumber';
 import CurrencyIcon from './CurrencyIcon';
+import ByteIcon from './ByteIcon';
 import NodeIcon from './NodeIcon';
 import { getNodeStatus } from '../engine/nodeStatus';
 import { getCurrencyAmounts } from '../engine/currency';
@@ -121,7 +122,7 @@ export default function Inspector({ onClose }: { onClose: () => void }) {
     {item.itemType === 'storage' ? <Section title="STORAGE">
       <NumberSetting label="Storage capacity" value={capacity || 1000} suffix="UNITS" onChange={nextCapacity => update({ capacity: nextCapacity })} />
       <div className="energy-readout"><div><span>TOTAL STORED</span><strong>{formatNumber(storedTotal)} <small>/ {formatNumber(Math.floor(capacity || 1000))}</small></strong></div><div className="energy-track"><span style={{ width: Math.min(100, storedTotal / Math.max(1, capacity || 1000) * 100) + '%', background: '#3287c9' }} /></div></div>
-      {currencyAmounts.length ? currencyAmounts.map(entry => <div className="property currency-row" key={entry.id}><span>{currencyLabel(entry.id)}</span><strong>{formatNumber(entry.amount)} {entry.id === 'bits' ? <CurrencyIcon /> : ''}</strong></div>) : <div className="inspector-note">Storage is empty. Connect an item pipe to receive currencies.</div>}
+      {currencyAmounts.length ? currencyAmounts.map(entry => <div className="property currency-row" key={entry.id}><span>{currencyLabel(entry.id)}</span><strong>{formatNumber(entry.amount)} {entry.id === 'bits' ? <CurrencyIcon /> : entry.id === 'bytes' ? <ByteIcon /> : ''}</strong></div>) : <div className="inspector-note">Storage is empty. Connect an item pipe to receive currencies.</div>}
       <div className="inspector-note">Stores multiple currency types independently. Item pipes can move any stored currency to another Storage or Collector.</div>
     </Section> : null}
     {item.itemType === 'collector' ? <Section title="COLLECTOR">
