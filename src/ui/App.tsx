@@ -41,7 +41,6 @@ export default function App() {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.code === 'Digit1' || e.code === 'Numpad1') useEditorStore.getState().setTool('select');
       if (e.key === 'Delete' || e.key === 'Backspace') useEditorStore.getState().deleteSelected();
-      if (e.key.toLowerCase() === 'r') useEditorStore.getState().rotateSelected();
       if (e.key.toLowerCase() === 'e' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
         const state = useEditorStore.getState();
         const selected = state.items.filter(item => state.selectedIds.includes(item.id) || (!state.selectedIds.length && item.id === state.selectedId));
@@ -139,7 +138,7 @@ export default function App() {
         onContextMenu={e => { e.preventDefault(); const c = getCell(e.clientX, e.clientY); selectAt(c.x, c.y); }}>
         <PixiViewport />{marquee ? <div className="selection-marquee" style={marquee} /> : null}<div className="canvas-crosshair" />
       </div>
-      <div className="canvas-footer"><span>SCROLL TO ZOOM</span><span>SPACE + DRAG TO PAN</span><span>SHIFT + DRAG SELECT</span><span>R ROTATE</span><span>E PIPE TYPE</span><span>DEL DELETE</span></div>
+      <div className="canvas-footer"><span>SCROLL TO ZOOM</span><span>SPACE + DRAG TO PAN</span><span>SHIFT + DRAG SELECT</span><span>E PIPE TYPE</span><span>DEL DELETE</span></div>
       <Toolbar />
     </section><Inspector /></div>
     <footer className="bottom-bar"><span>ENGINE <b>ONLINE</b></span><span>GRID {TILE_SIZE} × {TILE_SIZE}</span><span>{selectedCount ? selectedCount + ' SELECTED' : 'NO SELECTION'}</span><span className="version">FOUNDATION BUILD 0.3.0</span></footer>
