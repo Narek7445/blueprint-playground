@@ -15,7 +15,7 @@ export function formatNumber(value: number): string {
     const decimal = fraction && Number(fraction) > 0 ? ',' + fraction.replace(/0+$/, '') : '';
     return sign + grouped + decimal;
   }
-  let tier = Math.floor(Math.log10(absolute) / 3) - 1;
+  let tier = Math.floor(Math.log10(absolute) / 3) - 2;
   tier = Math.min(tier, SUFFIXES.length - 1);
   let scaled = absolute / Math.pow(1000, tier + 1);
   const rounded = Number(scaled.toFixed(1));
