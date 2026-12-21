@@ -47,6 +47,11 @@ export default function Inspector() {
   }
   const def = getItem(item.itemType), generator = item.itemType === 'energy-generator', battery = item.itemType === 'battery', pipe = item.itemType === 'pipe', bitGenerator = item.itemType === 'bit-generator';
   const pipeColor = item.state.pipeType === 'item' ? '#2684d9' : '#8b5cf6';
+  const currencyAmounts = Object.entries(item.state).filter(([key, value]) => key.startsWith('currency_') && Number(value) > 0)
+    .map(([key, value]) => ({ id: key.slice('currency_'.length), amount: Math.floor(Number(value)) }));
+  if (!currencyAmounts.length && Number(item.state.bitAmount) > 0) currencyAmounts.push({ id: 'bits', amount: Math.floor(Number(item.state.bitAmount)) });
+  const storedTotal = currencyAmounts.reduce((sum, entry) => sum + entry.amount, 0);
+  const currencyLabel = (id: string) => id === 'bits' ? 'Bits' : id.charAt(0).toUpperCase() + id.slice(1);
   const energy = Math.max(0, Number(item.state.energy) || 0), capacity = Math.max(0, Number(item.state.capacity) || 0);
   const fill = capacity > 0 ? Math.min(100, energy / capacity * 100) : 0;
   const connected = items.filter(other => other.itemType === 'pipe' && other.id !== item.id && other.state.pipeType === item.state.pipeType).length;
@@ -92,13 +97,15 @@ export default function Inspector() {
     </Section> : null}
     {item.itemType === 'storage' ? <Section title="STORAGE">
       <NumberSetting label="Storage capacity" value={capacity || 1000} suffix="UNITS" onChange={nextCapacity => update({ capacity: nextCapacity })} />
-      <div className="energy-readout"><div><span>STORED CURRENCY</span><strong className="currency-production">{formatNumber(Number(item.state.bitAmount) || 0)} <CurrencyIcon /> <small>/ {formatNumber(capacity || 1000)}</small></strong></div><div className="energy-track"><span style={{ width: Math.min(100, (Number(item.state.bitAmount) || 0) / Math.max(1, capacity || 1000) * 100) + '%', background: '#3287c9' }} /></div></div>
-      <div className="inspector-note">Receives bits from item pipes and stores them until transported onward.</div>
+      <div className="energy-readout"><div><span>TOTAL STORED</span><strong>{formatNumber(storedTotal)} <small>/ {formatNumber(Math.floor(capacity || 1000))}</small></strong></div><div className="energy-track"><span style={{ width: Math.min(100, storedTotal / Math.max(1, capacity || 1000) * 100) + '%', background: '#3287c9' }} /></div></div>
+      {currencyAmounts.length ? currencyAmounts.map(entry => <div className="property currency-row" key={entry.id}><span>{currencyLabel(entry.id)}</span><strong>{formatNumber(entry.amount)} {entry.id === 'bits' ? <CurrencyIcon /> : ''}</strong></div>) : <div className="inspector-note">Storage is empty. Connect an item pipe to receive currencies.</div>}
+      <div className="inspector-note">Stores multiple currency types independently. Item pipes can move any stored currency to another Storage or Collector.</div>
     </Section> : null}
     {item.itemType === 'collector' ? <Section title="COLLECTOR">
-      <div className="energy-readout"><div><span>AVAILABLE TO COLLECT</span><strong className="currency-production">{formatNumber(Number(item.state.bitAmount) || 0)} <CurrencyIcon /></strong></div></div>
-      <button className="wide-action" disabled={Number(item.state.bitAmount) <= 0} onClick={() => collectFromNode(item.id)}>Collect currency <span>→</span></button>
-      <div className="inspector-note">Collecting transfers all stored bits into your balance. More currency types can be supported here later.</div>
+      <div className="energy-readout"><div><span>AVAILABLE TO COLLECT</span><strong>{formatNumber(storedTotal)}</strong></div></div>
+      {currencyAmounts.length ? currencyAmounts.map(entry => <div className="property currency-row" key={entry.id}><span>{currencyLabel(entry.id)}</span><strong>{formatNumber(entry.amount)} {entry.id === 'bits' ? <CurrencyIcon /> : ''}</strong></div>) : <div className="inspector-note">No currency has arrived yet. Connect an item pipe from a producer or Storage.</div>}
+      <button className="wide-action" disabled={storedTotal <= 0} onClick={() => collectFromNode(item.id)}>Collect all currencies <span>→</span></button>
+      <div className="inspector-note">Collect transfers every available currency into its matching balance.</div>
     </Section> : null}
     {item.itemType === 'switch' ? <Section title="SWITCH SETTINGS"><label className="setting-field setting-inline"><span>Enabled</span><button className={item.state.enabled ? 'toggle on' : 'toggle'} onClick={() => update({enabled: !item.state.enabled})}>{item.state.enabled ? 'ON · 1' : 'OFF · 0'}</button></label></Section> : null}
     <div className="inspector-actions"><button className="danger" onClick={remove}>Delete object <kbd>DEL</kbd></button></div>

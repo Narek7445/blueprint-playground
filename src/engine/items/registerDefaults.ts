@@ -34,11 +34,11 @@ registerItem({
   id: 'storage', name: 'Storage',
   description: 'Stores currency delivered through connected item pipes.',
   category: 'Storage', color: 0x3287c9, footprint: { width: 1, height: 1 },
-  defaults: { capacity: 1000, bitAmount: 0 },
+  defaults: { capacity: 1000, currency_bits: 0 },
 });
 registerItem({
   id: 'collector', name: 'Collector',
   description: 'Collects currencies delivered through item pipes. Withdraw them into your balance from its interface.',
   category: 'Economy', color: 0xd69a32, footprint: { width: 1, height: 1 },
-  defaults: { bitAmount: 0 },
+  defaults: { currency_bits: 0 },
 });

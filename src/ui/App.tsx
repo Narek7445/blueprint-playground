@@ -21,7 +21,7 @@ export default function App() {
   const clearSelection = useEditorStore(s => s.clearSelection);
   const selectInRect = useEditorStore(s => s.selectInRect);
   const itemsCount = useEditorStore(s => s.items.length);
-  const bits = useEditorStore(s => s.bits);
+  const currencyBalances = useEditorStore(s => s.currencyBalances);
   const selectedCount = useEditorStore(s => s.selectedIds.length);
   const activeItemId = useEditorStore(s => s.activeItemId);
   const placePipePath = useEditorStore(s => s.placePipePath);
@@ -124,7 +124,7 @@ export default function App() {
   };
   const activeName = getItems().find(i => i.id === activeItemId)?.name ?? 'Item';
   return <main className="app-shell">
-    <header className="topbar"><div className="brand-mark">BP</div><div className="brand-copy"><strong>Blueprint Playground</strong><span>LOGIC SANDBOX</span></div><div className="topbar-spacer" /><div className="currency-chip" title="Currency"><CurrencyIcon className="currency-icon" /><strong>{formatNumber(Math.floor(bits))}</strong></div><div className="status-chip"><span />{formatNumber(itemsCount)} OBJECTS</div><button className="top-action" onClick={() => setCamera({ x: 0, y: 0, zoom: 1 })}>Reset view</button></header>
+    <header className="topbar"><div className="brand-mark">BP</div><div className="brand-copy"><strong>Blueprint Playground</strong><span>LOGIC SANDBOX</span></div><div className="topbar-spacer" /><div className="currency-balances" aria-label="Currency balances">{Object.entries(currencyBalances).filter(([, amount]) => amount > 0 || true).map(([currency, amount]) => <div className="currency-chip" title={currency} key={currency}>{currency === 'bits' ? <CurrencyIcon className="currency-icon" /> : <span className="currency-code">{currency.slice(0, 3).toUpperCase()}</span>}<strong>{formatNumber(Math.floor(amount))}</strong></div>)}</div><div className="status-chip"><span />{formatNumber(itemsCount)} OBJECTS</div><button className="top-action" onClick={() => setCamera({ x: 0, y: 0, zoom: 1 })}>Reset view</button></header>
     <div className="workspace"><section className="canvas-area">
       <div className="canvas-toolbar"><span>{activeTool === 'place' ? activeItemId === 'pipe' ? 'PIPE · HOLD + DRAG TO DRAW' : 'PLACE · ' + activeName : 'SELECT · SHIFT + DRAG TO MULTI-SELECT'}</span><span>{Math.round(camera.zoom * 100)}% ZOOM</span></div>
       <div className="canvas-interaction" ref={hostRef} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={finishPipePath} onPointerCancel={() => { pipePath.current = null; setPipePreview([]); drag.current = null; marqueeRef.current = null; setMarquee(null); }} onWheel={onWheel}

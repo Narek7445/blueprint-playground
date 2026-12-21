@@ -70,3 +70,7 @@ kbd{padding:2px 4px;border:1px solid #dce4ee;border-radius:4px;background:#fff;c
 .currency-production .currency-icon{width:14px;height:14px}
 
 .collector-action:disabled,.wide-action:disabled{opacity:.45;cursor:not-allowed}.production-active{color:#218254!important}
+
+.currency-balances{display:flex;align-items:center;gap:6px}
+.currency-code{min-width:17px;height:17px;display:grid;place-items:center;border-radius:5px;background:#e8f1fb;color:#356b9f;font:8px 'DM Mono',monospace;font-weight:600}
+@media(max-width:520px){.currency-balances{gap:3px}.currency-chip{padding:5px 6px}}

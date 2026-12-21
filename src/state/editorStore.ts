@@ -4,7 +4,7 @@ import type { Cell, Direction, ItemId, ItemState, PlacedItem } from '../engine/t
 import { arePipePortsConnected, pipePorts, pipeRouteSides } from '../engine/pipes';
 
 interface EditorState {
-  items: PlacedItem[]; bits: number; pipePreview: Cell[]; setPipePreview: (cells: Cell[]) => void; selectedId: string | null; selectedIds: string[]; activeTool: 'place' | 'select'; activeItemId: ItemId;
+  items: PlacedItem[]; bits: number; currencyBalances: Record<string, number>; pipePreview: Cell[]; setPipePreview: (cells: Cell[]) => void; selectedId: string | null; selectedIds: string[]; activeTool: 'place' | 'select'; activeItemId: ItemId;
   camera: { x: number; y: number; zoom: number };
   placeItem: (x: number, y: number) => void; placePipePath: (cells: Cell[]) => void; selectAt: (x: number, y: number) => void;
   toggleSelectionAt: (x: number, y: number, additive?: boolean) => void;
@@ -16,7 +16,7 @@ interface EditorState {
 }
 let nextId = 1;
 export const useEditorStore = create<EditorState>((set, get) => ({
-  items: [], bits: 0, pipePreview: [], setPipePreview: cells => set({ pipePreview: cells }), selectedId: null, selectedIds: [], activeTool: 'place', activeItemId: 'switch', camera: { x: 0, y: 0, zoom: 1 },
+  items: [], bits: 0, currencyBalances: { bits: 0 }, pipePreview: [], setPipePreview: cells => set({ pipePreview: cells }), selectedId: null, selectedIds: [], activeTool: 'place', activeItemId: 'switch', camera: { x: 0, y: 0, zoom: 1 },
   placeItem: (x, y) => {
     const { activeItemId, items } = get(); const def = getItem(activeItemId);
     if (!def || items.some(item => item.x === x && item.y === y)) return;
@@ -95,15 +95,36 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     if (item.itemType === 'storage') {
       const capacity = Math.max(0, Number(nextState.capacity) || 0);
       nextState.capacity = capacity;
-      nextState.bitAmount = Math.min(capacity, Math.max(0, Number(nextState.bitAmount) || 0));
+      const currencyKeys = Object.keys(nextState).filter(key => key.startsWith('currency_'));
+      let remaining = capacity;
+      for (const key of currencyKeys) {
+        const amount = Math.max(0, Number(nextState[key]) || 0);
+        nextState[key] = Math.min(amount, remaining);
+        remaining -= Number(nextState[key]);
+      }
+      if (!currencyKeys.length && Number(nextState.bitAmount) > 0) nextState.currency_bits = Math.min(capacity, Number(nextState.bitAmount));
+      delete nextState.bitAmount;
     }
     return { ...item, state: nextState };
   }) })),
   collectFromNode: id => set(state => {
     const target = state.items.find(item => item.id === id && item.itemType === 'collector');
-    const amount = Math.max(0, Number(target?.state.bitAmount) || 0);
-    if (!target || amount <= 0) return state;
-    return { bits: state.bits + amount, items: state.items.map(item => item.id === id ? { ...item, state: { ...item.state, bitAmount: 0 } } : item) };
+    if (!target) return state;
+    const currencies = Object.fromEntries(Object.entries(target.state)
+      .filter(([key, value]) => key.startsWith('currency_') && Number(value) > 0)
+      .map(([key, value]) => [key.slice('currency_'.length), Number(value)]));
+    if (!Object.keys(currencies).length && Number(target.state.bitAmount) > 0) currencies.bits = Number(target.state.bitAmount);
+    if (!Object.keys(currencies).length) return state;
+    const currencyBalances = { ...state.currencyBalances };
+    for (const [currency, amount] of Object.entries(currencies)) currencyBalances[currency] = (currencyBalances[currency] ?? 0) + amount;
+    const items = state.items.map(item => {
+      if (item.id !== id) return item;
+      const next = { ...item.state };
+      for (const currency of Object.keys(currencies)) next[`currency_${currency}`] = 0;
+      delete next.bitAmount;
+      return { ...item, state: next };
+    });
+    return { bits: currencyBalances.bits ?? state.bits, currencyBalances, items };
   }),
   advanceEnergy: deltaSeconds => {
     if (!Number.isFinite(deltaSeconds) || deltaSeconds <= 0) return;
@@ -229,49 +250,61 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         }
       }
 
-      // Item pipes form directed paths. Currency moves from a Bit Generator's buffer
-      // through each pipe segment into the first Storage or Collector at the output.
+      // Currency-agnostic directed transport: Bit Generators and Storage are sources;
+      // Storage and Collectors are destinations. Each currency has its own inventory slot.
       const itemPipes = items.filter(item => item.itemType === 'pipe' && item.state.pipeType === 'item');
-      for (const generator of items.filter(item => item.itemType === 'bit-generator' || item.itemType === 'storage')) {
-        const bufferKey = generator.itemType === 'bit-generator' ? 'bitBuffer' : 'bitAmount';
-        let available = Math.max(0, Number(generator.state[bufferKey]) || 0);
-        if (available <= 0) continue;
-        const firstPipes = itemPipes.filter(pipe => {
-          const sides = pipeRouteSides(pipe);
-          return !!sides && Math.abs(pipe.x - generator.x) + Math.abs(pipe.y - generator.y) === 1 &&
-            sides.from === sideBetween(pipe, generator);
-        });
-        for (const firstPipe of firstPipes) {
-          const path: PlacedItem[] = [];
-          const visited = new Set<string>();
-          let current: PlacedItem | undefined = firstPipe;
-          let target: PlacedItem | undefined;
-          while (current && !visited.has(current.id)) {
-            visited.add(current.id); path.push(current);
-            const sides = pipeRouteSides(current);
-            if (!sides) break;
-            const dx = sides.to === 1 ? 1 : sides.to === 3 ? -1 : 0;
-            const dy = sides.to === 2 ? 1 : sides.to === 0 ? -1 : 0;
-            const nextX: number = current.x + dx, nextY: number = current.y + dy;
-            const currentId: string = current.id;
-            const neighbor: PlacedItem | undefined = items.find(candidate => candidate.id !== currentId && candidate.x === nextX && candidate.y === nextY);
-            if (!neighbor) break;
-            if (neighbor.itemType === 'storage' || neighbor.itemType === 'collector') { if (neighbor.id !== generator.id) target = neighbor; break; }
-            if (neighbor.itemType !== 'pipe' || neighbor.state.pipeType !== 'item') break;
-            const nextSides = pipeRouteSides(neighbor);
-            if (!nextSides || nextSides.from !== ((sides.to + 2) % 4)) break;
-            current = neighbor;
+      const currencyEntries = (item: PlacedItem) => Object.entries(item.state)
+        .filter(([key, value]) => key.startsWith('currency_') && Number(value) > 0)
+        .map(([key, value]) => [key.slice('currency_'.length), Number(value)] as const);
+      const sources = items.filter(item => item.itemType === 'bit-generator' || item.itemType === 'storage');
+      for (const source of sources) {
+        const sourceCurrencies = source.itemType === 'bit-generator'
+          ? [['bits', Math.max(0, Number(source.state.bitBuffer) || 0)] as const]
+          : currencyEntries(source);
+        for (const [currency, initialAmount] of sourceCurrencies) {
+          let available = initialAmount;
+          if (available <= 0) continue;
+          const firstPipes = itemPipes.filter(pipe => {
+            const sides = pipeRouteSides(pipe);
+            return !!sides && Math.abs(pipe.x - source.x) + Math.abs(pipe.y - source.y) === 1 &&
+              sides.from === sideBetween(pipe, source);
+          });
+          for (const firstPipe of firstPipes) {
+            const path: PlacedItem[] = [];
+            const visited = new Set<string>();
+            let current: PlacedItem | undefined = firstPipe;
+            let target: PlacedItem | undefined;
+            while (current && !visited.has(current.id)) {
+              visited.add(current.id); path.push(current);
+              const sides = pipeRouteSides(current);
+              if (!sides) break;
+              const dx = sides.to === 1 ? 1 : sides.to === 3 ? -1 : 0;
+              const dy = sides.to === 2 ? 1 : sides.to === 0 ? -1 : 0;
+              const nextX = current.x + dx, nextY = current.y + dy;
+              const neighbor = items.find(candidate => candidate.id !== current!.id && candidate.x === nextX && candidate.y === nextY);
+              if (!neighbor) break;
+              if (neighbor.itemType === 'storage' || neighbor.itemType === 'collector') {
+                if (neighbor.id !== source.id) target = neighbor;
+                break;
+              }
+              if (neighbor.itemType !== 'pipe' || neighbor.state.pipeType !== 'item') break;
+              const nextSides = pipeRouteSides(neighbor);
+              if (!nextSides || nextSides.from !== ((sides.to + 2) % 4)) break;
+              current = neighbor;
+            }
+            if (!target || !path.length || available <= 0) continue;
+            const throughput = Math.min(...path.map(pipe => Math.max(0, Number(pipe.state.transferRate ?? 10) || 0))) * deltaSeconds;
+            const targetKey = `currency_${currency}`;
+            const storedTotal = currencyEntries(target).reduce((sum, [, amount]) => sum + amount, 0);
+            const capacity = target.itemType === 'storage' ? Math.max(0, Number(target.state.capacity ?? 1000) || 0) : Number.POSITIVE_INFINITY;
+            const moved = Math.min(available, throughput, Math.max(0, capacity - storedTotal));
+            if (moved <= 0) continue;
+            if (source.itemType === 'bit-generator') source.state.bitBuffer = Math.max(0, Number(source.state.bitBuffer) - moved);
+            else source.state[targetKey] = Math.max(0, Number(source.state[targetKey]) - moved);
+            target.state[targetKey] = Math.max(0, Number(target.state[targetKey]) || 0) + moved;
+            available -= moved;
+            changed = true;
           }
-          if (!target || !path.length || available <= 0) continue;
-          const throughput = Math.min(...path.map(pipe => Math.max(0, Number(pipe.state.transferRate ?? 10) || 0))) * deltaSeconds;
-          const capacity = target.itemType === 'storage' ? Math.max(0, Number(target.state.capacity ?? 1000) || 0) : Number.POSITIVE_INFINITY;
-          const storedTarget = Math.max(0, Number(target.state.bitAmount) || 0);
-          const moved = Math.min(available, throughput, Math.max(0, capacity - storedTarget));
-          if (moved <= 0) continue;
-          generator.state[bufferKey] = available - moved;
-          target.state.bitAmount = storedTarget + moved;
-          available -= moved;
-          changed = true;
         }
       }
       return changed ? { items } : state;
