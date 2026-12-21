@@ -13,13 +13,11 @@ export default function App() {
   const setCamera = useEditorStore(s => s.setCamera);
   const activeTool = useEditorStore(s => s.activeTool);
   const placeItem = useEditorStore(s => s.placeItem);
-  const toggleAt = useEditorStore(s => s.toggleAt);
   const toggleSelectionAt = useEditorStore(s => s.toggleSelectionAt);
   const selectAt = useEditorStore(s => s.selectAt);
   const clearSelection = useEditorStore(s => s.clearSelection);
   const itemsCount = useEditorStore(s => s.items.length);
   const selectedCount = useEditorStore(s => s.selectedIds.length);
-  const selectedId = useEditorStore(s => s.selectedId);
   const activeItemId = useEditorStore(s => s.activeItemId);
   const hostRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; cx: number; cy: number } | null>(null);
@@ -31,6 +29,7 @@ export default function App() {
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.code === 'Digit1' || e.code === 'Numpad1') useEditorStore.getState().setTool('select');
       if (e.key === 'Delete' || e.key === 'Backspace') useEditorStore.getState().deleteSelected();
       if (e.key.toLowerCase() === 'r') useEditorStore.getState().rotateSelected();
       if (e.key === 'Escape') clearSelection();

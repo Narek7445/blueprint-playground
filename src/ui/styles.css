@@ -48,3 +48,9 @@ kbd{padding:2px 4px;border:1px solid #dce4ee;border-radius:4px;background:#fff;c
 .multi-selection-icon{width:34px;height:34px;display:grid;place-items:center;border-radius:9px;background:#edf4fc;color:#3e76b0;font-size:17px}
 @media(max-width:760px){.inspector{width:230px}}
 @media(max-width:520px){.inspector{display:block;position:absolute;z-index:6;right:0;top:0;bottom:0;width:min(280px,86vw);box-shadow:-8px 0 24px #26364c18}}
+
+/* Hotbar node glyphs */
+.hotbar-node-icon{width:25px;height:25px;display:grid;place-items:center;flex:none}
+.hotbar-node-icon svg{display:block;width:24px;height:24px}
+.hotbar-slot.item-slot{min-width:92px;gap:7px}
+@media(max-width:760px){.hotbar-slot.item-slot{min-width:72px;gap:5px}.hotbar-node-icon,.hotbar-node-icon svg{width:21px;height:21px}}

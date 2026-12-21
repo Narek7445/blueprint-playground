@@ -39,9 +39,9 @@ export default function Toolbar() {
       <span className="hotbar-select-icon">↖</span><span>Select</span>
     </button>
     <div className="hotbar-separator" />
-    {items.filter(item => item.id === active).map(item =>
-      <button key={item.id} className={tool === 'place' ? 'hotbar-slot item-slot active' : 'hotbar-slot item-slot'} onClick={() => setItem(item.id)} title={item.description}>
-        <span className="item-dot" style={{ background: '#' + item.color.toString(16).padStart(6, '0') }} />
+    {items.filter(item => ['switch', 'energy-generator', 'pipe'].includes(item.id)).map(item =>
+      <button key={item.id} className={tool === 'place' && active === item.id ? 'hotbar-slot item-slot active' : 'hotbar-slot item-slot'} onClick={() => setItem(item.id)} title={item.description}>
+        <span className="hotbar-node-icon" style={{ color: '#' + item.color.toString(16).padStart(6, '0') }}><NodeIcon itemId={item.id} /></span>
         <span>{item.name}</span>
       </button>
     )}
