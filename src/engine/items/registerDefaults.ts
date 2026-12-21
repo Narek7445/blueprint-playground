@@ -1,4 +1,4 @@
-import {registerItem} from '../registry';
+import { registerItem } from '../registry';
 
 registerItem({
   id: 'switch',
@@ -8,4 +8,14 @@ registerItem({
   color: 0xe7a936,
   footprint: { width: 1, height: 1 },
   defaults: { enabled: true, value: 1 },
+});
+
+registerItem({
+  id: 'energy-generator',
+  name: 'Energy Generator',
+  description: 'Produces energy continuously and stores it up to its configured capacity.',
+  category: 'Power',
+  color: 0x16a36a,
+  footprint: { width: 1, height: 1 },
+  defaults: { generationSpeed: 5, capacity: 100, energy: 0 },
 });

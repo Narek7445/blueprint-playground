@@ -14,6 +14,7 @@ interface EditorState {
   deleteSelected: () => void;
   rotateSelected: () => void;
   updateSelectedState: (patch: ItemState) => void;
+  advanceEnergy: (deltaSeconds: number) => void;
   setActiveItem: (id: ItemId) => void;
   setTool: (tool: 'place' | 'select') => void;
   setCamera: (camera: Partial<EditorState['camera']>) => void;
@@ -38,6 +39,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   toggleAt: (x, y) => {
     const found = [...get().items].reverse().find(item => item.x === x && item.y === y);
     if (!found) { set({ selectedId: null }); return; }
+    if (found.itemType !== 'switch') { set({ selectedId: found.id }); return; }
     set(state => ({
       selectedId: found.id,
       items: state.items.map(item => item.id !== found.id ? item : {
@@ -60,13 +62,35 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   updateSelectedState: patch => set(state => ({
     items: state.items.map(item => {
       if (item.id !== state.selectedId) return item;
-      // A switch's enabled state and output value always change together.
-      const synchronizedPatch = typeof patch.enabled === 'boolean'
-        ? { ...patch, value: patch.enabled ? 1 : 0 }
-        : patch;
-      return { ...item, state: { ...item.state, ...synchronizedPatch } };
+      const nextState = { ...item.state, ...patch };
+      if (item.itemType === 'switch' && typeof patch.enabled === 'boolean') {
+        nextState.value = patch.enabled ? 1 : 0;
+      }
+      if (item.itemType === 'energy-generator') {
+        const capacity = Math.max(0, Number(nextState.capacity) || 0);
+        nextState.capacity = capacity;
+        nextState.generationSpeed = Math.max(0, Number(nextState.generationSpeed) || 0);
+        nextState.energy = Math.min(capacity, Math.max(0, Number(nextState.energy) || 0));
+      }
+      return { ...item, state: nextState };
     }),
   })),
+  advanceEnergy: deltaSeconds => {
+    if (!Number.isFinite(deltaSeconds) || deltaSeconds <= 0) return;
+    set(state => {
+      let changed = false;
+      const items = state.items.map(item => {
+        if (item.itemType !== 'energy-generator') return item;
+        const speed = Math.max(0, Number(item.state.generationSpeed) || 0);
+        const capacity = Math.max(0, Number(item.state.capacity) || 0);
+        const energy = Math.min(capacity, Math.max(0, Number(item.state.energy) || 0) + speed * deltaSeconds);
+        if (energy === item.state.energy) return item;
+        changed = true;
+        return { ...item, state: { ...item.state, energy } };
+      });
+      return changed ? { items } : state;
+    });
+  },
   setActiveItem: id => set({ activeItemId: id, activeTool: 'place' }),
   setTool: activeTool => set({ activeTool }),
   setCamera: camera => set(state => ({ camera: { ...state.camera, ...camera } })),

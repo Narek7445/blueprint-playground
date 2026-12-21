@@ -39,16 +39,21 @@ export default function PixiViewport() {
           if (!def) continue;
           const graphic = new Graphics();
           const selected = state.selectedId === item.id;
-          const enabled = item.state.enabled === true;
-          const palette = enabled ? DESIGN.switch.enabled : DESIGN.switch.disabled;
-          // The complete switch uses one state palette, not just its center indicator.
-          graphic.roundRect(DESIGN.switch.inset, DESIGN.switch.inset, TILE_SIZE - DESIGN.switch.inset * 2, TILE_SIZE - DESIGN.switch.inset * 2, DESIGN.switch.cornerRadius)
-            .fill({ color: palette.surface })
-            .stroke({ color: selected ? DESIGN.canvas.selection : palette.border, width: selected ? 2.5 : 1.25 });
-          graphic.circle(TILE_SIZE / 2, TILE_SIZE / 2, DESIGN.switch.radius)
-            .fill({ color: palette.indicator });
-          graphic.circle(TILE_SIZE / 2, TILE_SIZE / 2, DESIGN.switch.centerRadius)
-            .fill({ color: palette.center });
+          if (item.itemType === 'energy-generator') {
+            const palette = { surface: 0xe1f6eb, border: 0x15945d, core: 0x16a36a, detail: 0xffffff };
+            graphic.roundRect(3, 3, TILE_SIZE - 6, TILE_SIZE - 6, 10).fill(palette.surface)
+              .stroke({ color: selected ? DESIGN.canvas.selection : palette.border, width: selected ? 2.5 : 1.5 });
+            graphic.circle(TILE_SIZE / 2, TILE_SIZE / 2, 11).fill(palette.core);
+            graphic.moveTo(TILE_SIZE / 2, 12).lineTo(TILE_SIZE / 2, TILE_SIZE / 2 - 4).lineTo(TILE_SIZE / 2 + 9, TILE_SIZE / 2 + 7).stroke({ color: palette.detail, width: 2.5, cap: 'round', join: 'round' });
+          } else {
+            const enabled = item.state.enabled === true;
+            const palette = enabled ? DESIGN.switch.enabled : DESIGN.switch.disabled;
+            graphic.roundRect(DESIGN.switch.inset, DESIGN.switch.inset, TILE_SIZE - DESIGN.switch.inset * 2, TILE_SIZE - DESIGN.switch.inset * 2, DESIGN.switch.cornerRadius)
+              .fill({ color: palette.surface })
+              .stroke({ color: selected ? DESIGN.canvas.selection : palette.border, width: selected ? 2.5 : 1.25 });
+            graphic.circle(TILE_SIZE / 2, TILE_SIZE / 2, DESIGN.switch.radius).fill({ color: palette.indicator });
+            graphic.circle(TILE_SIZE / 2, TILE_SIZE / 2, DESIGN.switch.centerRadius).fill({ color: palette.center });
+          }
           graphic.position.set(item.x * TILE_SIZE, item.y * TILE_SIZE);
           graphic.rotation = item.rotation * Math.PI / 2;
           layer.addChild(graphic);

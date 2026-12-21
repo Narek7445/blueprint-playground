@@ -38,6 +38,15 @@ export default function App() {
     window.addEventListener('keydown', down); window.addEventListener('keyup', up);
     return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); document.body.classList.remove('space-pan'); };
   }, [clearSelection]);
+  useEffect(() => {
+    let previous = performance.now();
+    const timer = window.setInterval(() => {
+      const now = performance.now();
+      useEditorStore.getState().advanceEnergy((now - previous) / 1000);
+      previous = now;
+    }, 100);
+    return () => window.clearInterval(timer);
+  }, []);
   const onDown = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button === 1 || e.button === 2 || document.body.classList.contains('space-pan')) {
       drag.current = { x: e.clientX, y: e.clientY, cx: camera.x, cy: camera.y };
@@ -69,6 +78,6 @@ export default function App() {
       <div className="canvas-footer"><span>SCROLL TO ZOOM</span><span>SPACE + DRAG TO PAN</span><span>R ROTATE</span><span>DEL DELETE</span></div>
       <Toolbar />
     </section><Inspector /></div>
-    <footer className="bottom-bar"><span>ENGINE <b>ONLINE</b></span><span>GRID {TILE_SIZE} × {TILE_SIZE}</span><span>{selectedId ? '1 SELECTED' : 'NO SELECTION'}</span><span className="version">FOUNDATION BUILD 0.1.0</span></footer>
+    <footer className="bottom-bar"><span>ENGINE <b>ONLINE</b></span><span>GRID {TILE_SIZE} × {TILE_SIZE}</span><span>{selectedId ? '1 SELECTED' : 'NO SELECTION'}</span><span className="version">FOUNDATION BUILD 0.2.0</span></footer>
   </main>;
 }
