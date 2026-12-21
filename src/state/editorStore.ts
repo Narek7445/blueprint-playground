@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { getItem } from '../engine/registry';
 import type { Cell, Direction, ItemId, ItemState, PlacedItem } from '../engine/types';
 import { arePipePortsConnected, pipePorts, findPipeRoutes, PIPE_TYPES } from '../engine/pipes';
+import { buildSpatialIndex, getAdjacentItems, getNeighbor } from '../engine/spatialIndex';
 
 interface EditorState {
   items: PlacedItem[]; bits: number; currencyBalances: Record<string, number>; pipePreview: Cell[]; setPipePreview: (cells: Cell[]) => void; selectedId: string | null; selectedIds: string[]; activeTool: 'place' | 'select'; activeItemId: ItemId;
