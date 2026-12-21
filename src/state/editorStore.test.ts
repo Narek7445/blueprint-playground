@@ -66,4 +66,11 @@ describe('simulation integration', () => {
     expect(useEditorStore.getState().currencyBalances).toEqual({ bits: 8, bytes: 3 });
   });
 
+  it('runs energy generation through the registered item behavior', () => {
+    const generator = make('generator', 'energy-generator', 0, 0, { generationSpeed: 30, capacity: 100, energy: 0 });
+    useEditorStore.setState({ items: [generator] });
+    useEditorStore.getState().advanceEnergy(0.5);
+    expect(useEditorStore.getState().items[0].state.energy).toBe(15);
+  });
+
 });

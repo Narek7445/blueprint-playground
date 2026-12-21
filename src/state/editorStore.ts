@@ -173,13 +173,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         }
         return [...devices.values()];
       };
-      for (const item of items) {
-        if (item.itemType !== 'energy-generator') continue;
-        const speed = Math.max(0, Number(item.state.generationSpeed ?? 30) || 0);
-        const capacity = Math.max(0, Number(item.state.capacity) || 0);
-        const energy = Math.min(capacity, Math.max(0, Number(item.state.energy) || 0) + speed * deltaSeconds);
-        if (energy !== item.state.energy) { item.state.energy = energy; changed = true; }
-      }
       for (const component of components) {
         const devices = attachedDevices(component);
         const generators = devices.filter(item => item.itemType === 'energy-generator');

@@ -9,6 +9,16 @@ registerItem({
   description: 'Produces energy continuously and stores it up to its configured capacity.', category: 'Power',
   color: 0x16a36a, visual: { surface: 0xe1f6eb, border: 0x15945d, accent: 0x16a36a }, footprint: { width: 1, height: 1 },
   defaults: { generationSpeed: 30, capacity: 300, energy: 0 },
+  behavior: {
+    onTick: (item, { deltaSeconds }) => {
+      const speed = Math.max(0, Number(item.state.generationSpeed ?? 30) || 0);
+      const capacity = Math.max(0, Number(item.state.capacity) || 0);
+      const energy = Math.min(capacity, Math.max(0, Number(item.state.energy) || 0) + speed * deltaSeconds);
+      if (energy === item.state.energy) return false;
+      item.state.energy = energy;
+      return true;
+    },
+  },
 });
 registerItem({
   id: 'pipe', name: 'Pipe',
