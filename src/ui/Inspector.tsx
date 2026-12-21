@@ -127,7 +127,7 @@ export default function Inspector({ onClose }: { onClose: () => void }) {
     </Section> : null}
     {item.itemType === 'collector' ? <Section title="COLLECTOR">
       <div className="energy-readout"><div><span>AVAILABLE TO COLLECT</span><strong>{formatNumber(storedTotal)}</strong></div></div>
-      {currencyAmounts.length ? currencyAmounts.map(entry => <div className="property currency-row" key={entry.id}><span>{currencyLabel(entry.id)}</span><strong>{formatNumber(entry.amount)} {entry.id === 'bits' ? <CurrencyIcon /> : ''}</strong></div>) : <div className="inspector-note">No currency has arrived yet. Connect an item pipe from a producer or Storage.</div>}
+      {currencyAmounts.length ? currencyAmounts.map(entry => <div className="property currency-row" key={entry.id}><span>{currencyLabel(entry.id)}</span><strong>{formatNumber(entry.amount)} {entry.id === 'bits' ? <CurrencyIcon /> : entry.id === 'bytes' ? <ByteIcon /> : ''}</strong></div>) : <div className="inspector-note">No currency has arrived yet. Connect an item pipe from a producer or Storage.</div>}
       <button className="wide-action" disabled={storedTotal <= 0} onClick={() => collectFromNode(item.id)}>Collect all currencies <span>→</span></button>
       <div className="inspector-note">Collect transfers every available currency into its matching balance.</div>
     </Section> : null}
