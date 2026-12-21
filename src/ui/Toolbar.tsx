@@ -22,6 +22,8 @@ function NodeIcon({ itemId }: { itemId: string }) {
       <path d="M12 12h3v3h-3zM17 17h3v3h-3zM17 12h3v3h-3zM12 17h3v3h-3z" fill="currentColor" />
     </svg>;
   }
+  if (itemId === 'storage') return <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="5" width="22" height="22" rx="4" fill="none" stroke="currentColor" strokeWidth="2.2"/><path d="M9 12h14M9 17h14M9 22h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg>;
+  if (itemId === 'collector') return <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 9h22l-3 16H8L5 9Z" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round"/><path d="M11 16h10M16 12v8" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"/></svg>;
   if (itemId === 'battery') {
     return <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="6" y="8" width="20" height="18" rx="3" fill="none" stroke="currentColor" strokeWidth="2.2" /><path d="M12 8V5h8v3M16 12v10M11 17h10" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /></svg>;
   }
@@ -49,7 +51,7 @@ export default function Toolbar() {
       <span className="hotbar-select-icon">↖</span><span>Select</span>
     </button>
     <div className="hotbar-separator" />
-    {items.filter(item => ['switch', 'energy-generator', 'battery', 'bit-generator', 'pipe'].includes(item.id)).map(item =>
+    {items.filter(item => ['switch', 'energy-generator', 'battery', 'bit-generator', 'storage', 'collector', 'pipe'].includes(item.id)).map(item =>
       <button key={item.id} className={tool === 'place' && active === item.id ? 'hotbar-slot item-slot active' : 'hotbar-slot item-slot'} onClick={() => setItem(item.id)} title={item.description}>
         <span className="node-icon-frame" style={{ color: '#' + item.color.toString(16).padStart(6, '0') }}><NodeIcon itemId={item.id} /></span>
         <span>{item.name}</span>

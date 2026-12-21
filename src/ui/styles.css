@@ -68,3 +68,5 @@ kbd{padding:2px 4px;border:1px solid #dce4ee;border-radius:4px;background:#fff;c
 .currency-chip strong{font:11px 'DM Mono',monospace;color:#7b571a}
 .currency-production{display:inline-flex;align-items:center;gap:4px}
 .currency-production .currency-icon{width:14px;height:14px}
+
+.collector-action:disabled,.wide-action:disabled{opacity:.45;cursor:not-allowed}.production-active{color:#218254!important}

@@ -32,7 +32,7 @@ function drawPipe(graphic: Graphics, item: PlacedItem, allItems: PlacedItem[], s
   } else {
     graphic.circle(center, center, 5).fill({ color: 0xffffff }).stroke({ color, width: 2 });
   }
-  if (flowing && item.state.pipeType === 'energy' && sides) {
+  if (flowing && sides) {
     const from = SIDE_VECTOR[sides.from], to = SIDE_VECTOR[sides.to];
     const pointAt = (t: number) => {
       if (t < 0.5) {
@@ -45,7 +45,7 @@ function drawPipe(graphic: Graphics, item: PlacedItem, allItems: PlacedItem[], s
     for (let index = 0; index < 3; index++) {
       const point = pointAt((phase + index / 3) % 1);
       graphic.circle(point.x, point.y, 3.2).fill({ color: 0xffffff, alpha: 0.95 });
-      graphic.circle(point.x, point.y, 5.2).stroke({ color: 0xc4a7ff, alpha: 0.45, width: 1.2 });
+      graphic.circle(point.x, point.y, 5.2).stroke({ color: itemPipe ? 0x8fcaff : 0xc4a7ff, alpha: 0.55, width: 1.2 });
     }
   }
   graphic.position.set(item.x * TILE_SIZE, item.y * TILE_SIZE);
@@ -101,13 +101,42 @@ export default function PixiViewport() {
           });
           if (hasPower) network.forEach(pipe => flowingPipeIds.add(pipe.id));
         }
+        const itemPipes = state.items.filter(item => item.itemType === 'pipe' && item.state.pipeType === 'item');
+        const visitedItems = new Set<string>();
+        for (const firstPipe of itemPipes) {
+          if (visitedItems.has(firstPipe.id)) continue;
+          const queue = [firstPipe], network: PlacedItem[] = [];
+          visitedItems.add(firstPipe.id);
+          while (queue.length) {
+            const current = queue.shift()!;
+            network.push(current);
+            for (const candidate of itemPipes) {
+              if (visitedItems.has(candidate.id)) continue;
+              if (pipePorts(current).some(side => arePipePortsConnected(current, side, candidate, ((side + 2) % 4) as Direction))) {
+                visitedItems.add(candidate.id); queue.push(candidate);
+              }
+            }
+          }
+          const hasCurrency = state.items.some(device => device.itemType === 'bit-generator' && Number(device.state.bitBuffer) > 0 &&
+            network.some(pipe => Math.abs(device.x - pipe.x) + Math.abs(device.y - pipe.y) === 1));
+          if (hasCurrency) network.forEach(pipe => flowingPipeIds.add(pipe.id));
+        }
         for (const item of state.items) {
           const def = getItems().find(entry => entry.id === item.itemType); if (!def) continue;
           const graphic = new Graphics(), selected = state.selectedIds.includes(item.id) || state.selectedId === item.id;
           if (item.itemType === 'pipe') {
             drawPipe(graphic, item, state.items, selected, animationPhase, flowingPipeIds.has(item.id)); layer.addChild(graphic); continue;
           }
-          if (item.itemType === 'battery') {
+          if (item.itemType === 'storage') {
+            const amount = Math.max(0, Number(item.state.bitAmount) || 0), capacity = Math.max(1, Number(item.state.capacity) || 1000);
+            const ratio = Math.min(1, amount / capacity);
+            graphic.roundRect(4, 4, TILE_SIZE - 8, TILE_SIZE - 8, 7).fill({ color: 0xe7f3ff }).stroke({ color: selected ? DESIGN.canvas.selection : 0x3287c9, width: selected ? 2.5 : 1.5 });
+            for (let row = 0; row < 3; row++) graphic.roundRect(12, 10 + row * 11, TILE_SIZE - 24, 7, 2).fill({ color: 0x3287c9, alpha: 0.28 + ratio * 0.65 });
+          } else if (item.itemType === 'collector') {
+            graphic.roundRect(4, 4, TILE_SIZE - 8, TILE_SIZE - 8, 8).fill({ color: 0xfff4dc }).stroke({ color: selected ? DESIGN.canvas.selection : 0xd69a32, width: selected ? 2.5 : 1.5 });
+            graphic.moveTo(10, 14).lineTo(TILE_SIZE - 10, 14).lineTo(TILE_SIZE - 13, TILE_SIZE - 10).lineTo(13, TILE_SIZE - 10).closePath().fill({ color: 0xd69a32 });
+            graphic.circle(TILE_SIZE / 2, 11, 4).fill({ color: 0xffffff }).stroke({ color: 0xd69a32, width: 1.5 });
+          } else if (item.itemType === 'battery') {
             const capacity = Math.max(0, Number(item.state.capacity) || 0), energy = Math.max(0, Number(item.state.energy) || 0);
             const ratio = capacity > 0 ? Math.min(1, energy / capacity) : 0;
             graphic.roundRect(8, 9, TILE_SIZE - 16, TILE_SIZE - 18, 6).fill({ color: 0xe1f7f5 }).stroke({ color: selected ? DESIGN.canvas.selection : 0x0e9f9a, width: selected ? 2.5 : 1.5 });

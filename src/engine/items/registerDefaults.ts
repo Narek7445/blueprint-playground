@@ -27,5 +27,18 @@ registerItem({
 registerItem({
   id: 'bit-generator', name: 'Bit Generator',
   description: 'Generates 1 currency unit per second by consuming 30 energy per second while next to an enabled switch and an energy source.',
-  category: 'Production', color: 0xd69a32, footprint: { width: 1, height: 1 }, defaults: {},
+  category: 'Production', color: 0xd69a32, footprint: { width: 1, height: 1 }, defaults: { bitCapacity: 25, bitBuffer: 0 },
+});
+
+registerItem({
+  id: 'storage', name: 'Storage',
+  description: 'Stores currency delivered through connected item pipes.',
+  category: 'Storage', color: 0x3287c9, footprint: { width: 1, height: 1 },
+  defaults: { capacity: 1000, bitAmount: 0 },
+});
+registerItem({
+  id: 'collector', name: 'Collector',
+  description: 'Collects currencies delivered through item pipes. Withdraw them into your balance from its interface.',
+  category: 'Economy', color: 0xd69a32, footprint: { width: 1, height: 1 },
+  defaults: { bitAmount: 0 },
 });

@@ -15,7 +15,7 @@ export default function Inspector() {
   const selectedIds = useEditorStore(s => s.selectedIds);
   const selected = items.filter(item => selectedIds.includes(item.id));
   const item = selected[0];
-  const update = useEditorStore(s => s.updateSelectedState), rotate = useEditorStore(s => s.rotateSelected), remove = useEditorStore(s => s.deleteSelected), clear = useEditorStore(s => s.clearSelection);
+  const update = useEditorStore(s => s.updateSelectedState), rotate = useEditorStore(s => s.rotateSelected), remove = useEditorStore(s => s.deleteSelected), clear = useEditorStore(s => s.clearSelection), collectFromNode = useEditorStore(s => s.collectFromNode);
   if (!item) return <aside className="inspector"><div className="inspector-topline"><span className="panel-title">PROPERTIES</span><span className="inspector-count">0 SELECTED</span></div><div className="empty-inspector"><div className="empty-inspector-icon">↖</div><strong>Nothing selected</strong><span>Select an object on the board to edit its properties. Hold Shift to select multiple objects.</span></div><div className="inspector-shortcuts"><span>SHIFT + CLICK <b>Multi-select</b></span><span>CTRL + A <b>Select all</b></span><span>ESC <b>Clear selection</b></span></div></aside>;
   if (selected.length > 1) {
     const sharedKeys = Object.keys(item.state).filter(key => selected.every(entry => Object.prototype.hasOwnProperty.call(entry.state, key)));
@@ -73,16 +73,32 @@ export default function Inspector() {
         const switchReady = items.some(candidate => candidate.itemType === 'switch' && candidate.state.enabled === true && adjacent(candidate));
         const sources = items.filter(candidate => (candidate.itemType === 'energy-generator' || candidate.itemType === 'battery') && adjacent(candidate));
         const available = sources.reduce((sum, source) => sum + Math.max(0, Number(source.state.energy) || 0), 0);
-        const active = switchReady && sources.length > 0 && available > 0;
+        const bitBuffer = Math.max(0, Number(item.state.bitBuffer) || 0);
+        const bitCapacity = Math.max(0, Number(item.state.bitCapacity ?? 25) || 0);
+        const outputConnected = items.some(candidate => candidate.itemType === 'pipe' && candidate.state.pipeType === 'item' && adjacent(candidate));
+        const full = bitBuffer >= bitCapacity;
+        const active = switchReady && (sources.length > 0 || items.some(candidate => candidate.itemType === 'pipe' && candidate.state.pipeType === 'energy' && adjacent(candidate))) && available > 0 && !full;
+        const fillPercent = bitCapacity > 0 ? Math.min(100, bitBuffer / bitCapacity * 100) : 0;
         return <>
           <div className="property"><span>Production</span><strong className="currency-production">1 <CurrencyIcon /> / SEC</strong></div>
           <div className="property"><span>Energy cost</span><strong>30 E / SEC</strong></div>
+          <div className="energy-readout"><div><span>INTERNAL BIT BUFFER</span><strong>{formatNumber(bitBuffer)} <small>/ {formatNumber(bitCapacity)}</small></strong></div><div className="energy-track"><span style={{ width: fillPercent + '%', background: '#d69a32' }} /></div></div>
           <div className="property"><span>Switch</span><strong>{switchReady ? 'ENABLED' : 'NOT CONNECTED'}</strong></div>
-          <div className="property"><span>Energy available</span><strong>{formatNumber(available)}</strong></div>
-          <div className="property"><span>Status</span><strong className={active ? 'production-active' : ''}>{active ? 'PRODUCING' : 'IDLE'}</strong></div>
-          <div className="inspector-note">Place an enabled Switch and an Energy Generator or charged Battery in adjacent tiles, or connect the generator through an energy pipe. The source must supply at least 30 energy per second.</div>
+          <div className="property"><span>Output</span><strong>{outputConnected ? 'ITEM PIPE READY' : 'NO ITEM PIPE'}</strong></div>
+          <div className="property"><span>Status</span><strong className={active ? 'production-active' : ''}>{full ? 'BUFFER FULL' : active ? 'PRODUCING' : 'IDLE'}</strong></div>
+          <div className="inspector-note">Production stops when the 25-bit buffer is full. Connect an item pipe to move bits into Storage or a Collector.</div>
         </>;
       })()}
+    </Section> : null}
+    {item.itemType === 'storage' ? <Section title="STORAGE">
+      <NumberSetting label="Storage capacity" value={capacity || 1000} suffix="BITS" onChange={nextCapacity => update({ capacity: nextCapacity })} />
+      <div className="energy-readout"><div><span>STORED CURRENCY</span><strong className="currency-production">{formatNumber(Number(item.state.bitAmount) || 0)} <CurrencyIcon /> <small>/ {formatNumber(capacity || 1000)}</small></strong></div><div className="energy-track"><span style={{ width: Math.min(100, (Number(item.state.bitAmount) || 0) / Math.max(1, capacity || 1000) * 100) + '%', background: '#3287c9' }} /></div></div>
+      <div className="inspector-note">Receives bits from item pipes and stores them until transported onward.</div>
+    </Section> : null}
+    {item.itemType === 'collector' ? <Section title="COLLECTOR">
+      <div className="energy-readout"><div><span>AVAILABLE TO COLLECT</span><strong className="currency-production">{formatNumber(Number(item.state.bitAmount) || 0)} <CurrencyIcon /></strong></div></div>
+      <button className="wide-action" disabled={Number(item.state.bitAmount) <= 0} onClick={() => collectFromNode(item.id)}>Collect currency <span>→</span></button>
+      <div className="inspector-note">Collecting transfers all stored bits into your balance. More currency types can be supported here later.</div>
     </Section> : null}
     {item.itemType === 'switch' ? <Section title="SWITCH SETTINGS"><label className="setting-field setting-inline"><span>Enabled</span><button className={item.state.enabled ? 'toggle on' : 'toggle'} onClick={() => update({enabled: !item.state.enabled})}>{item.state.enabled ? 'ON · 1' : 'OFF · 0'}</button></label></Section> : null}
     <div className="inspector-actions"><button className="danger" onClick={remove}>Delete object <kbd>DEL</kbd></button></div>
