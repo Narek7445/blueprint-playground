@@ -17,7 +17,6 @@ function drawPipe(graphic: Graphics, item: PlacedItem, allItems: PlacedItem[], s
   const sides = pipeRouteSides(item);
   const connected = (side: Direction) => allItems.some(other =>
     other.id !== item.id && arePipePortsConnected(item, side, other, ((side + 2) % 4) as Direction));
-  graphic.lineStyle?.();
   graphic.circle(center, center, 11).fill({ color: pale }).stroke({ color: selected ? DESIGN.canvas.selection : color, width: selected ? 2.5 : 1.5 });
   for (const side of ports) {
     const vector = SIDE_VECTOR[side], endX = center + vector.x * (center - edge), endY = center + vector.y * (center - edge);
