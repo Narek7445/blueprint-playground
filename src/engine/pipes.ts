@@ -2,6 +2,9 @@ import type { Direction, PlacedItem } from './types';
 
 export type PipeRoute = 'left-right' | 'right-left' | 'left-top' | 'top-left' | 'left-bottom' | 'bottom-left' |
   'right-top' | 'top-right' | 'right-bottom' | 'bottom-right' | 'top-bottom' | 'bottom-top' | 'cross';
+export const PIPE_TYPES = ['energy', 'item'] as const;
+export type PipeType = typeof PIPE_TYPES[number];
+
 export const PIPE_ROUTE_OPTIONS: { value: PipeRoute; label: string }[] = [
   { value: 'left-right', label: 'Left → Right' }, { value: 'right-left', label: 'Right → Left' },
   { value: 'left-top', label: 'Left → Top' }, { value: 'top-left', label: 'Top → Left' },

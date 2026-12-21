@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { getItem } from '../engine/registry';
 import type { Cell, Direction, ItemId, ItemState, PlacedItem } from '../engine/types';
-import { arePipePortsConnected, pipePorts, pipeRouteSides } from '../engine/pipes';
+import { arePipePortsConnected, pipePorts, pipeRouteSides, PIPE_TYPES } from '../engine/pipes';
 
 interface EditorState {
   items: PlacedItem[]; bits: number; currencyBalances: Record<string, number>; pipePreview: Cell[]; setPipePreview: (cells: Cell[]) => void; selectedId: string | null; selectedIds: string[]; activeTool: 'place' | 'select'; activeItemId: ItemId;
@@ -9,7 +9,7 @@ interface EditorState {
   placeItem: (x: number, y: number) => void; placePipePath: (cells: Cell[]) => void; selectAt: (x: number, y: number) => void;
   toggleSelectionAt: (x: number, y: number, additive?: boolean) => void;
   selectAll: () => void; selectInRect: (x1: number, y1: number, x2: number, y2: number, additive?: boolean) => void; toggleAt: (x: number, y: number) => void;
-  deleteSelected: () => void; rotateSelected: () => void;
+  deleteSelected: () => void; rotateSelected: () => void; cycleSelectedPipeType: () => void;
   updateSelectedState: (patch: ItemState) => void; advanceEnergy: (deltaSeconds: number) => void; collectFromNode: (id: string) => void;
   setActiveItem: (id: ItemId) => void; setTool: (tool: 'place' | 'select') => void;
   setCamera: (camera: Partial<EditorState['camera']>) => void; clearSelection: () => void;
@@ -80,6 +80,20 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     }) }));
   },
   deleteSelected: () => { const ids = new Set(get().selectedIds.length ? get().selectedIds : get().selectedId ? [get().selectedId!] : []); if (ids.size) set({ items: get().items.filter(item => !ids.has(item.id)), selectedId: null, selectedIds: [] }); },
+  cycleSelectedPipeType: () => set(state => {
+    const selected = new Set(state.selectedIds.length ? state.selectedIds : state.selectedId ? [state.selectedId] : []);
+    if (!selected.size) return state;
+    let changed = false;
+    const items = state.items.map(item => {
+      if (!selected.has(item.id) || item.itemType !== 'pipe') return item;
+      const currentIndex = PIPE_TYPES.indexOf(String(item.state.pipeType ?? 'energy') as typeof PIPE_TYPES[number]);
+      const nextType = PIPE_TYPES[(currentIndex + 1) % PIPE_TYPES.length];
+      if (item.state.pipeType === nextType) return item;
+      changed = true;
+      return { ...item, state: { ...item.state, pipeType: nextType } };
+    });
+    return changed ? { items } : state;
+  }),
   rotateSelected: () => set(state => ({ items: state.items.map(item => !(state.selectedIds.length ? state.selectedIds : [state.selectedId]).includes(item.id) ? item : {
     ...(getItem(item.itemType)?.behavior?.onRotate?.(item) ?? item), rotation: ((item.rotation + 1) % 4) as Direction,
   }) })),
