@@ -253,9 +253,13 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       // Currency-agnostic directed transport: Bit Generators and Storage are sources;
       // Storage and Collectors are destinations. Each currency has its own inventory slot.
       const itemPipes = items.filter(item => item.itemType === 'pipe' && item.state.pipeType === 'item');
-      const currencyEntries = (item: PlacedItem) => Object.entries(item.state)
-        .filter(([key, value]) => key.startsWith('currency_') && Number(value) > 0)
-        .map(([key, value]) => [key.slice('currency_'.length), Number(value)] as const);
+      const currencyEntries = (item: PlacedItem) => {
+        const entries = Object.entries(item.state)
+          .filter(([key, value]) => key.startsWith('currency_') && Number(value) > 0)
+          .map(([key, value]) => [key.slice('currency_'.length), Number(value)] as const);
+        if (!entries.length && Number(item.state.bitAmount) > 0) entries.push(['bits', Number(item.state.bitAmount)]);
+        return entries;
+      };
       const sources = items.filter(item => item.itemType === 'bit-generator' || item.itemType === 'storage');
       for (const source of sources) {
         const sourceCurrencies = source.itemType === 'bit-generator'
