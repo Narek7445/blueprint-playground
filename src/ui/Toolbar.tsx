@@ -26,14 +26,14 @@ export default function Toolbar() {
 
   return <>
   <div className="hotbar" onPointerDown={e => e.stopPropagation()}>
-    <button className={tool === 'select' ? 'hotbar-slot select-slot active' : 'hotbar-slot select-slot'} onClick={() => setTool('select')} title="Select tool"><span className="hotbar-select-icon">↖</span><span>Select</span></button>
+    <button className={tool === 'select' ? 'hotbar-slot select-slot active' : 'hotbar-slot select-slot'} onClick={() => setTool('select')} title="Select" aria-label="Select" data-tooltip="Select"><span className="hotbar-select-icon" aria-hidden="true">↖</span></button>
     <div className="hotbar-separator" />
     {items.filter(item => ['switch', 'energy-generator', 'battery', 'bit-generator', 'storage', 'collector', 'pipe'].includes(item.id)).map(item =>
-      <button key={item.id} className={tool === 'place' && active === item.id ? 'hotbar-slot item-slot active' : 'hotbar-slot item-slot'} onClick={() => setItem(item.id)} title={item.description}>
-        <span className="node-icon-frame" style={{ color: '#' + (item.visual?.accent ?? item.color).toString(16).padStart(6, '0') }}><NodeIcon itemId={item.id} /></span><span>{item.name}</span>
+      <button key={item.id} className={tool === 'place' && active === item.id ? 'hotbar-slot item-slot active' : 'hotbar-slot item-slot'} onClick={() => setItem(item.id)} title={item.name} aria-label={item.name} data-tooltip={item.name}>
+        <span className="node-icon-frame" aria-hidden="true" style={{ color: '#' + (item.visual?.accent ?? item.color).toString(16).padStart(6, '0') }}><NodeIcon itemId={item.id} /></span>
       </button>
     )}
-    <button className={inventoryOpen ? 'inventory-button active' : 'inventory-button'} onClick={() => setInventoryOpen(open => !open)} aria-expanded={inventoryOpen}><span className="inventory-plus">+</span><span>Inventory</span></button>
+    <button className={inventoryOpen ? 'inventory-button active' : 'inventory-button'} onClick={() => setInventoryOpen(open => !open)} aria-expanded={inventoryOpen} aria-label="Inventory" title="Inventory" data-tooltip="Inventory"><span className="inventory-plus" aria-hidden="true">+</span></button>
   </div>
   {inventoryOpen && createPortal(<div className="inventory-overlay" role="presentation" onPointerDown={event => { if (event.target === event.currentTarget) setInventoryOpen(false); }}>
       <section className="inventory-dialog" role="dialog" aria-modal="true" aria-label="Inventory">
