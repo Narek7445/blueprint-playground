@@ -246,8 +246,9 @@ export const useEditorStore = create<EditorState>((set, get) => ({
             if (!sides) break;
             const dx = sides.to === 1 ? 1 : sides.to === 3 ? -1 : 0;
             const dy = sides.to === 2 ? 1 : sides.to === 0 ? -1 : 0;
-            const nextX = current.x + dx, nextY = current.y + dy;
-            const neighbor = items.find(candidate => candidate.id !== current!.id && candidate.x === nextX && candidate.y === nextY);
+            const nextX: number = current.x + dx, nextY: number = current.y + dy;
+            const currentId: string = current.id;
+            const neighbor: PlacedItem | undefined = items.find(candidate => candidate.id !== currentId && candidate.x === nextX && candidate.y === nextY);
             if (!neighbor) break;
             if (neighbor.itemType === 'storage' || neighbor.itemType === 'collector') { target = neighbor; break; }
             if (neighbor.itemType !== 'pipe' || neighbor.state.pipeType !== 'item') break;
@@ -267,7 +268,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
           changed = true;
         }
       }
-      return changed ? { items, bits } : state;
+      return changed ? { items } : state;
     });
   },
   setActiveItem: id => set({ activeItemId: id, activeTool: 'place' }),
