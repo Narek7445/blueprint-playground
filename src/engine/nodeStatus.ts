@@ -1,5 +1,7 @@
 import type { Direction, PlacedItem } from './types';
 import { arePipePortsConnected, pipePorts } from './pipes';
+import { getItem } from './registry';
+import { buildSpatialIndex, getAdjacentItems, getNeighbor, type SpatialIndex } from './spatialIndex';
 
 export type NodeStatusTone = 'active' | 'idle' | 'attention';
 export interface NodeStatus { label: string; detail: string; tone: NodeStatusTone; connections?: number }
@@ -9,45 +11,50 @@ const currencyTotal = (item: PlacedItem) => Object.entries(item.state)
   .filter(([key, value]) => key.startsWith('currency_') && Number(value) > 0)
   .reduce((sum, [, value]) => sum + Number(value), Math.max(0, Number(item.state.bitAmount) || 0));
 
-function bitGeneratorHasEnergy(generator: PlacedItem, items: PlacedItem[]) {
-  const directSources = items.filter(item =>
-    (item.itemType === 'energy-generator' || item.itemType === 'battery') &&
-    adjacent(generator, item) && Number(item.state.energy) > 0);
-  if (directSources.length) return true;
-  const energyPipes = items.filter(item => item.itemType === 'pipe' && item.state.pipeType === 'energy');
+function bitGeneratorHasEnergy(generator: PlacedItem, index: SpatialIndex) {
+  const directSources = getAdjacentItems(generator, index).some(({ item }) =>
+    (item.itemType === 'energy-generator' || item.itemType === 'battery') && Number(item.state.energy) > 0);
+  if (directSources) return true;
+
   const visited = new Set<string>();
-  for (const first of energyPipes.filter(pipe => adjacent(generator, pipe))) {
-    if (visited.has(first.id)) continue;
-    const queue = [first];
-    visited.add(first.id);
-    while (queue.length) {
-      const current = queue.shift()!;
-      if (items.some(device => (device.itemType === 'energy-generator' || device.itemType === 'battery') &&
-        Number(device.state.energy) > 0 && adjacent(current, device) &&
-        pipePorts(current).some(side => {
-          const dx = device.x - current.x, dy = device.y - current.y;
-          const deviceSide = (dx === 0 && dy === -1 ? 0 : dx === 1 && dy === 0 ? 1 : dx === 0 && dy === 1 ? 2 : dx === -1 && dy === 0 ? 3 : -1);
-          return side === deviceSide;
-        }))) return true;
-      for (const candidate of energyPipes) {
-        if (visited.has(candidate.id)) continue;
-        const connected = pipePorts(current).some(side =>
-          arePipePortsConnected(current, side, candidate, ((side + 2) % 4) as Direction));
-        if (connected) { visited.add(candidate.id); queue.push(candidate); }
+  const queue: PlacedItem[] = [];
+  for (const { side, item } of getAdjacentItems(generator, index)) {
+    if (item.itemType === 'pipe' && item.state.pipeType === 'energy' &&
+        pipePorts(item).includes(((side + 2) % 4) as Direction)) {
+      visited.add(item.id);
+      queue.push(item);
+    }
+  }
+
+  let cursor = 0;
+  while (cursor < queue.length) {
+    const current = queue[cursor++];
+    for (const { side, item: device } of getAdjacentItems(current, index)) {
+      if ((device.itemType === 'energy-generator' || device.itemType === 'battery') &&
+          Number(device.state.energy) > 0 && pipePorts(current).includes(side)) return true;
+    }
+    for (const side of pipePorts(current)) {
+      const candidate = getNeighbor(current, side, index);
+      if (!candidate || candidate.itemType !== 'pipe' || candidate.state.pipeType !== 'energy' || visited.has(candidate.id)) continue;
+      if (arePipePortsConnected(current, side, candidate, ((side + 2) % 4) as Direction)) {
+        visited.add(candidate.id);
+        queue.push(candidate);
       }
     }
   }
   return false;
 }
 
-export function getNodeStatus(item: PlacedItem, items: PlacedItem[]): NodeStatus {
+export function getNodeStatus(item: PlacedItem, items: PlacedItem[], index: SpatialIndex = buildSpatialIndex(items)): NodeStatus {
+  const customStatus = getItem(item.itemType)?.behavior?.getStatus?.(item, items);
+  if (customStatus) return customStatus;
   if (item.itemType === 'switch') {
     const enabled = item.state.enabled === true;
     return { label: enabled ? 'ACTIVE' : 'DISABLED', detail: enabled ? 'Output signal is 1.' : 'Output signal is 0.', tone: enabled ? 'active' : 'idle' };
   }
   if (item.itemType === 'pipe') {
-    const connections = pipePorts(item).filter(side => items.some(other =>
-      other.id !== item.id && arePipePortsConnected(item, side, other, ((side + 2) % 4) as Direction))).length;
+    const connections = getAdjacentItems(item, index).filter(({ side, item: other }) =>
+      arePipePortsConnected(item, side, other, ((side + 2) % 4) as Direction)).length;
     return { label: connections ? 'CONNECTED' : 'ISOLATED', detail: connections ? `${connections} port connection${connections === 1 ? '' : 's'} to matching pipes.` : 'No matching pipe is connected to this segment.', tone: connections ? 'active' : 'attention', connections };
   }
   if (item.itemType === 'energy-generator') {
@@ -61,9 +68,9 @@ export function getNodeStatus(item: PlacedItem, items: PlacedItem[]): NodeStatus
   }
   if (item.itemType === 'bit-generator') {
     const capacity = Math.max(0, Number(item.state.bitCapacity ?? 25) || 0), stored = Math.max(0, Number(item.state.bitBuffer) || 0);
-    const hasSwitch = items.some(other => other.itemType === 'switch' && other.state.enabled === true && adjacent(item, other));
-    const hasEnergy = bitGeneratorHasEnergy(item, items);
-    const hasOutput = items.some(other => other.itemType === 'pipe' && other.state.pipeType === 'item' && adjacent(item, other));
+    const hasSwitch = getAdjacentItems(item, index).some(({ item: other }) => other.itemType === 'switch' && other.state.enabled === true);
+    const hasEnergy = bitGeneratorHasEnergy(item, index);
+    const hasOutput = getAdjacentItems(item, index).some(({ item: other }) => other.itemType === 'pipe' && other.state.pipeType === 'item');
     if (capacity > 0 && stored >= capacity) return { label: 'BUFFER FULL', detail: 'Production is paused until bits are transferred out.', tone: 'attention' };
     if (!hasSwitch) return { label: 'WAITING FOR SIGNAL', detail: 'Connect an enabled Switch to provide signal 1.', tone: 'idle' };
     if (!hasEnergy) return { label: 'NO ENERGY', detail: 'Connect an energy source with available energy.', tone: 'attention' };

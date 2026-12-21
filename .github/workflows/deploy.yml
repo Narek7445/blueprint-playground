@@ -21,8 +21,13 @@ jobs:
       - uses: actions/configure-pages@v5
         with:
           enablement: true
-      - run: npm install
-      - run: npm run build
+      - run: npm install --no-audit --no-fund
+      - name: Run automated tests
+        run: npm test
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+      - name: Build application
+        run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

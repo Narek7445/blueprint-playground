@@ -62,13 +62,30 @@ export default function App() {
     return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); document.body.classList.remove('space-pan'); };
   }, [clearSelection]);
   useEffect(() => {
+    const fixedStep = 0.1;
+    const maxCatchUpSteps = 5;
     let previous = performance.now();
-    const timer = window.setInterval(() => {
-      const now = performance.now();
-      useEditorStore.getState().advanceEnergy((now - previous) / 1000);
-      previous = now;
-    }, 1000);
-    return () => window.clearInterval(timer);
+    let accumulator = 0;
+    let frame = 0;
+    const tick = (now: number) => {
+      if (document.hidden) {
+        previous = now;
+        accumulator = 0;
+      } else {
+        accumulator += Math.min(0.25, Math.max(0, (now - previous) / 1000));
+        previous = now;
+        let steps = 0;
+        while (accumulator >= fixedStep && steps < maxCatchUpSteps) {
+          useEditorStore.getState().advanceEnergy(fixedStep);
+          accumulator -= fixedStep;
+          steps++;
+        }
+        if (steps === maxCatchUpSteps) accumulator = Math.min(accumulator, fixedStep);
+      }
+      frame = window.requestAnimationFrame(tick);
+    };
+    frame = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(frame);
   }, []);
   const onDown = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button === 1 || e.button === 2 || document.body.classList.contains('space-pan')) {
@@ -104,8 +121,11 @@ export default function App() {
     if (!path) return;
     const target = getCell(e.clientX, e.clientY);
     let current = path[path.length - 1];
+    const visited = new Set(path.map(cell => `${cell.x},${cell.y}`));
     const append = (x: number, y: number) => {
-      if (path.some(cell => cell.x === x && cell.y === y)) return;
+      const key = `${x},${y}`;
+      if (visited.has(key)) return;
+      visited.add(key);
       path.push({ x, y }); current = { x, y };
     };
     const dx = target.x - current.x, dy = target.y - current.y;

@@ -1,0 +1,38 @@
+import { describe, expect, it } from 'vitest';
+import { findPipeRoutes, pipeExitsFrom, pipePorts } from './pipes';
+import type { Direction, PlacedItem } from './types';
+
+const node = (id: string, itemType: string, x: number, y: number, pipeRoute = 'left-right'): PlacedItem => ({
+  id, itemType, x, y, rotation: 0,
+  state: itemType === 'pipe' ? { pipeType: 'item', pipeRoute, transferRate: 10 } : {},
+});
+
+describe('pipe topology', () => {
+  it('exposes all open ports on a tee and cross junction', () => {
+    const tee = node('tee', 'pipe', 0, 0, 'tee-top');
+    const cross = node('cross', 'pipe', 0, 0, 'cross');
+    expect(pipePorts(tee).sort()).toEqual([1, 2, 3]);
+    expect(pipePorts(cross).sort()).toEqual([0, 1, 2, 3]);
+  });
+  it('routes incoming flow through every other open tee port', () => {
+    const tee = node('tee', 'pipe', 0, 0, 'tee-top');
+    expect(pipeExitsFrom(tee, 3 as Direction).sort()).toEqual([1, 2]);
+    expect(pipeExitsFrom(tee, 0 as Direction)).toEqual([]);
+  });
+  it('finds a destination through a branching junction', () => {
+    const source = node('source', 'bit-generator', -1, 0);
+    const tee = node('tee', 'pipe', 0, 0, 'tee-top');
+    const storage = node('storage', 'storage', 1, 0);
+    const collector = node('collector', 'collector', 0, 1);
+    const routes = findPipeRoutes(source, [source, tee, storage, collector], 'item');
+    expect(routes.map(route => route.target.id).sort()).toEqual(['collector', 'storage']);
+    expect(routes.every(route => route.segments[0].id === 'tee')).toBe(true);
+  });
+  it('does not route through a pipe with a different transport type', () => {
+    const source = node('source', 'bit-generator', -1, 0);
+    const pipe = node('pipe', 'pipe', 0, 0);
+    pipe.state.pipeType = 'energy';
+    const storage = node('storage', 'storage', 1, 0);
+    expect(findPipeRoutes(source, [source, pipe, storage], 'item')).toHaveLength(0);
+  });
+});

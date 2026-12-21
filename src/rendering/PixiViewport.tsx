@@ -7,17 +7,21 @@ import { pipePorts, arePipePortsConnected, pipeRouteSides } from '../engine/pipe
 import type { Cell, Direction, PlacedItem } from '../engine/types';
 import { useEditorStore } from '../state/editorStore';
 import { getNodeStatus } from '../engine/nodeStatus';
+import { buildSpatialIndex, getNeighbor, querySpatialBounds } from '../engine/spatialIndex';
+import type { SpatialIndex } from '../engine/spatialIndex';
 
 const SIDE_VECTOR: Record<Direction, { x: number; y: number }> = {
   0: { x: 0, y: -1 }, 1: { x: 1, y: 0 }, 2: { x: 0, y: 1 }, 3: { x: -1, y: 0 },
 };
-function drawPipe(graphic: Graphics, item: PlacedItem, allItems: PlacedItem[], selected: boolean, phase = 0, flowing = false) {
+function drawPipe(graphic: Graphics, item: PlacedItem, allItems: PlacedItem[], selected: boolean, phase = 0, flowing = false, index: SpatialIndex = buildSpatialIndex(allItems), status = getNodeStatus(item, allItems)) {
   const itemPipe = item.state.pipeType === 'item';
   const color = itemPipe ? 0x2684d9 : 0x8b5cf6, pale = itemPipe ? 0xe6f2ff : 0xf0eaff;
   const center = TILE_SIZE / 2, edge = 2, ports = pipePorts(item);
   const sides = pipeRouteSides(item);
-  const connected = (side: Direction) => allItems.some(other =>
-    other.id !== item.id && arePipePortsConnected(item, side, other, ((side + 2) % 4) as Direction));
+  const connected = (side: Direction) => {
+    const other = getNeighbor(item, side, index);
+    return !!other && arePipePortsConnected(item, side, other, ((side + 2) % 4) as Direction);
+  };
   graphic.circle(center, center, 11).fill({ color: pale }).stroke({ color: selected ? DESIGN.canvas.selection : color, width: selected ? 2.5 : 1.5 });
   for (const side of ports) {
     const vector = SIDE_VECTOR[side], endX = center + vector.x * (center - edge), endY = center + vector.y * (center - edge);
@@ -33,23 +37,32 @@ function drawPipe(graphic: Graphics, item: PlacedItem, allItems: PlacedItem[], s
   } else {
     graphic.circle(center, center, 5).fill({ color: 0xffffff }).stroke({ color, width: 2 });
   }
-  if (flowing && sides) {
-    const from = SIDE_VECTOR[sides.from], to = SIDE_VECTOR[sides.to];
-    const pointAt = (t: number) => {
-      if (t < 0.5) {
-        const k = t * 2;
-        return { x: center + from.x * (center - edge) * (1 - k), y: center + from.y * (center - edge) * (1 - k) };
+  if (flowing) {
+    if (sides) {
+      const from = SIDE_VECTOR[sides.from], to = SIDE_VECTOR[sides.to];
+      const pointAt = (t: number) => {
+        if (t < 0.5) {
+          const k = t * 2;
+          return { x: center + from.x * (center - edge) * (1 - k), y: center + from.y * (center - edge) * (1 - k) };
+        }
+        const k = (t - 0.5) * 2;
+        return { x: center + to.x * (center - edge) * k, y: center + to.y * (center - edge) * k };
+      };
+      for (let index = 0; index < 3; index++) {
+        const point = pointAt((phase + index / 3) % 1);
+        graphic.circle(point.x, point.y, 3.2).fill({ color: 0xffffff, alpha: 0.95 });
+        graphic.circle(point.x, point.y, 5.2).stroke({ color: itemPipe ? 0x8fcaff : 0xc4a7ff, alpha: 0.55, width: 1.2 });
       }
-      const k = (t - 0.5) * 2;
-      return { x: center + to.x * (center - edge) * k, y: center + to.y * (center - edge) * k };
-    };
-    for (let index = 0; index < 3; index++) {
-      const point = pointAt((phase + index / 3) % 1);
-      graphic.circle(point.x, point.y, 3.2).fill({ color: 0xffffff, alpha: 0.95 });
-      graphic.circle(point.x, point.y, 5.2).stroke({ color: itemPipe ? 0x8fcaff : 0xc4a7ff, alpha: 0.55, width: 1.2 });
+    } else {
+      for (let index = 0; index < ports.length; index++) {
+        const t = (phase + index / ports.length) % 1;
+        const vector = SIDE_VECTOR[ports[index]];
+        const point = { x: center + vector.x * (center - edge) * t, y: center + vector.y * (center - edge) * t };
+        graphic.circle(point.x, point.y, 3.2).fill({ color: 0xffffff, alpha: 0.95 });
+        graphic.circle(point.x, point.y, 5.2).stroke({ color: itemPipe ? 0x8fcaff : 0xc4a7ff, alpha: 0.55, width: 1.2 });
+      }
     }
   }
-  const status = getNodeStatus(item, allItems);
   const statusColor = status.tone === 'active' ? 0x22a06b : status.tone === 'attention' ? 0xd97706 : 0x98a2b3;
   graphic.circle(TILE_SIZE - 7, 7, 4).fill({ color: 0xffffff });
   graphic.circle(TILE_SIZE - 7, 7, 2.7).fill({ color: statusColor });
@@ -60,6 +73,7 @@ export default function PixiViewport() {
   useEffect(() => {
     const host = hostRef.current; if (!host) return;
     let disposed = false, app: Application | undefined, unsubscribe: (() => void) | undefined, animationPhase = 0;
+    const graphicsById = new Map<string, { graphic: Graphics; signature: string }>();
     void (async () => {
       const instance = new Application(); app = instance;
       await instance.init({ background: '#f7f9fc', antialias: true, resolution: Math.min(window.devicePixelRatio || 1, 2), autoDensity: true, resizeTo: host });
@@ -76,24 +90,41 @@ export default function PixiViewport() {
         const state = useEditorStore.getState();
         world.position.set(host.clientWidth / 2 + state.camera.x, host.clientHeight / 2 + state.camera.y);
         world.scale.set(state.camera.zoom);
-        layer.removeChildren().forEach(child => child.destroy());
+        layer.removeChildren();
+        const index = buildSpatialIndex(state.items);
+        const visibleMinX = Math.floor((-host.clientWidth / 2 - state.camera.x) / state.camera.zoom / TILE_SIZE) - 2;
+        const visibleMaxX = Math.ceil((host.clientWidth / 2 - state.camera.x) / state.camera.zoom / TILE_SIZE) + 2;
+        const visibleMinY = Math.floor((-host.clientHeight / 2 - state.camera.y) / state.camera.zoom / TILE_SIZE) - 2;
+        const visibleMaxY = Math.ceil((host.clientHeight / 2 - state.camera.y) / state.camera.zoom / TILE_SIZE) + 2;
+        const visibleItems = querySpatialBounds(index, visibleMinX, visibleMinY, visibleMaxX, visibleMaxY);
+        const liveIds = new Set(state.items.map(item => item.id));
+        for (const [id, entry] of graphicsById) if (!liveIds.has(id)) { entry.graphic.destroy(); graphicsById.delete(id); }
         const flowingPipeIds = new Set(state.items.filter(item => item.itemType === 'pipe' && item.state.flowing === true).map(item => item.id));
-        for (const item of state.items) {
-          const def = getItems().find(entry => entry.id === item.itemType); if (!def) continue;
-          const graphic = new Graphics(), selected = state.selectedIds.includes(item.id) || state.selectedId === item.id;
+        const topologySignature = state.items.filter(item => item.itemType === 'pipe').map(item => `${item.id}:${item.x},${item.y}:${item.state.pipeType}:${item.state.pipeRoute}:${item.rotation}`).join('|');
+        const definitions = new Map(getItems().map(entry => [entry.id, entry]));
+        for (const item of visibleItems) {
+          const def = definitions.get(item.itemType); if (!def) continue;
+          const selected = state.selectedIds.includes(item.id) || state.selectedId === item.id;
+          const flowing = flowingPipeIds.has(item.id);
+          const status = getNodeStatus(item, state.items, index);
+          const signature = JSON.stringify(item) + selected + status.label + status.detail + topologySignature + (flowing ? animationPhase : '');
+          const cached = graphicsById.get(item.id);
+          const graphic = cached?.graphic ?? new Graphics();
+          if (cached?.signature === signature) { layer.addChild(graphic); continue; }
+          graphic.clear();
           if (item.itemType === 'pipe') {
-            drawPipe(graphic, item, state.items, selected, animationPhase, flowingPipeIds.has(item.id)); layer.addChild(graphic); continue;
+            drawPipe(graphic, item, state.items, selected, animationPhase, flowing, index, status); layer.addChild(graphic); graphicsById.set(item.id, { graphic, signature }); continue;
           }
           if (item.itemType === 'storage') {
-            const amount = Math.max(0, Number(item.state.bitAmount) || 0), capacity = Math.max(1, Number(item.state.capacity) || 1000);
+            const amount = Object.entries(item.state).filter(([key]) => key.startsWith('currency_')).reduce((sum, [, value]) => sum + Math.max(0, Number(value) || 0), Math.max(0, Number(item.state.bitAmount) || 0)), capacity = Math.max(1, Number(item.state.capacity) || 1000);
             const ratio = Math.min(1, amount / capacity);
-            graphic.roundRect(4, 4, TILE_SIZE - 8, TILE_SIZE - 8, 7).fill({ color: 0xe7f3ff }).stroke({ color: selected ? DESIGN.canvas.selection : 0x3287c9, width: selected ? 2.5 : 1.5 });
-            for (let row = 0; row < 3; row++) graphic.roundRect(12, 10 + row * 11, TILE_SIZE - 24, 7, 2).fill({ color: 0x3287c9, alpha: 0.28 + ratio * 0.65 });
+            graphic.roundRect(4, 4, TILE_SIZE - 8, TILE_SIZE - 8, 7).fill({ color: def.visual?.surface ?? 0xe7f3ff }).stroke({ color: selected ? DESIGN.canvas.selection : def.visual?.border ?? 0x3287c9, width: selected ? 2.5 : 1.5 });
+            for (let row = 0; row < 3; row++) graphic.roundRect(12, 10 + row * 11, TILE_SIZE - 24, 7, 2).fill({ color: def.visual?.accent ?? 0x3287c9, alpha: 0.28 + ratio * 0.65 });
           } else if (item.itemType === 'collector') {
             const color = 0xe05252;
             graphic.roundRect(4, 4, TILE_SIZE - 8, TILE_SIZE - 8, 8)
-              .fill({ color: 0xffeeee })
-              .stroke({ color: selected ? DESIGN.canvas.selection : color, width: selected ? 2.5 : 1.5 });
+              .fill({ color: def.visual?.surface ?? 0xffeeee })
+              .stroke({ color: selected ? DESIGN.canvas.selection : def.visual?.border ?? color, width: selected ? 2.5 : 1.5 });
             // Match the bucket-and-plus Collector icon used by the hotbar and inventory.
             graphic.moveTo(11, 14)
               .lineTo(TILE_SIZE - 11, 14)
@@ -109,13 +140,13 @@ export default function PixiViewport() {
           } else if (item.itemType === 'battery') {
             const capacity = Math.max(0, Number(item.state.capacity) || 0), energy = Math.max(0, Number(item.state.energy) || 0);
             const ratio = capacity > 0 ? Math.min(1, energy / capacity) : 0;
-            graphic.roundRect(8, 9, TILE_SIZE - 16, TILE_SIZE - 18, 6).fill({ color: 0xe1f7f5 }).stroke({ color: selected ? DESIGN.canvas.selection : 0x0e9f9a, width: selected ? 2.5 : 1.5 });
-            graphic.roundRect(TILE_SIZE / 2 - 6, 5, 12, 5, 2).fill({ color: 0x0e9f9a });
+            graphic.roundRect(8, 9, TILE_SIZE - 16, TILE_SIZE - 18, 6).fill({ color: def.visual?.surface ?? 0xe1f7f5 }).stroke({ color: selected ? DESIGN.canvas.selection : def.visual?.border ?? 0x0e9f9a, width: selected ? 2.5 : 1.5 });
+            graphic.roundRect(TILE_SIZE / 2 - 6, 5, 12, 5, 2).fill({ color: def.visual?.accent ?? 0x0e9f9a });
             if (ratio > 0) graphic.roundRect(11, TILE_SIZE - 12 - ratio * (TILE_SIZE - 26), TILE_SIZE - 22, ratio * (TILE_SIZE - 26), 3).fill({ color: 0x0e9f9a });
             graphic.moveTo(TILE_SIZE / 2, 15).lineTo(TILE_SIZE / 2, 25).stroke({ color: 0xffffff, width: 2.5, cap: 'round' });
           } else if (item.itemType === 'bit-generator') {
-            graphic.roundRect(4, 4, TILE_SIZE - 8, TILE_SIZE - 8, 8).fill({ color: 0xfff4dc }).stroke({ color: selected ? DESIGN.canvas.selection : 0xc58a25, width: selected ? 2.5 : 1.5 });
-            graphic.roundRect(TILE_SIZE / 2 - 10, TILE_SIZE / 2 - 10, 20, 20, 4).fill({ color: 0xd69a32 });
+            graphic.roundRect(4, 4, TILE_SIZE - 8, TILE_SIZE - 8, 8).fill({ color: def.visual?.surface ?? 0xfff4dc }).stroke({ color: selected ? DESIGN.canvas.selection : def.visual?.border ?? 0xc58a25, width: selected ? 2.5 : 1.5 });
+            graphic.roundRect(TILE_SIZE / 2 - 10, TILE_SIZE / 2 - 10, 20, 20, 4).fill({ color: def.visual?.accent ?? 0xd69a32 });
             for (let row = 0; row < 2; row++) for (let col = 0; col < 2; col++) {
               graphic.rect(TILE_SIZE / 2 - 6 + col * 7, TILE_SIZE / 2 - 6 + row * 7, 4, 4).fill({ color: 0xffffff });
             }
@@ -137,12 +168,12 @@ export default function PixiViewport() {
             graphic.circle(TILE_SIZE / 2, TILE_SIZE / 2, DESIGN.switch.radius).fill({ color: palette.indicator });
             graphic.circle(TILE_SIZE / 2, TILE_SIZE / 2, DESIGN.switch.centerRadius).fill({ color: palette.center });
           }
-          const nodeStatus = getNodeStatus(item, state.items);
-          const statusColor = nodeStatus.tone === 'active' ? 0x22a06b : nodeStatus.tone === 'attention' ? 0xd97706 : 0x98a2b3;
+          const statusColor = status.tone === 'active' ? 0x22a06b : status.tone === 'attention' ? 0xd97706 : 0x98a2b3;
           graphic.circle(TILE_SIZE - 7, 7, 4).fill({ color: 0xffffff });
           graphic.circle(TILE_SIZE - 7, 7, 2.7).fill({ color: statusColor });
           graphic.position.set(item.x * TILE_SIZE, item.y * TILE_SIZE);
           graphic.rotation = item.rotation * Math.PI / 2; layer.addChild(graphic);
+          graphicsById.set(item.id, { graphic, signature });
         }
         if (state.activeTool === 'place' && state.activeItemId === 'pipe' && state.pipePreview.length) {
           const occupied = new Set(state.items.map(item => `${item.x},${item.y}`));
@@ -165,12 +196,13 @@ export default function PixiViewport() {
               state: { pipeType: 'energy', pipeRoute: `${sideNames[from]}-${sideNames[to]}` },
             };
           });
+          const previewIndex = buildSpatialIndex([...state.items, ...previewItems]);
           for (const item of previewItems) {
             const ghost = new Graphics();
             ghost.roundRect(2, 2, TILE_SIZE - 4, TILE_SIZE - 4, 7)
               .fill({ color: 0x8b5cf6, alpha: 0.12 })
               .stroke({ color: 0x8b5cf6, alpha: 0.35, width: 1.5 });
-            drawPipe(ghost, item, [...state.items, ...previewItems], false);
+            drawPipe(ghost, item, [...state.items, ...previewItems], false, animationPhase, false, previewIndex);
             ghost.alpha = 0.42;
             layer.addChild(ghost);
           }

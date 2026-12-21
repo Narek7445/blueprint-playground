@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { getItem } from '../engine/registry';
 import type { Cell, Direction, ItemId, ItemState, PlacedItem } from '../engine/types';
-import { arePipePortsConnected, pipePorts, pipeRouteSides, PIPE_TYPES } from '../engine/pipes';
+import { arePipePortsConnected, pipePorts, findPipeRoutes, PIPE_TYPES } from '../engine/pipes';
 
 interface EditorState {
   items: PlacedItem[]; bits: number; currencyBalances: Record<string, number>; pipePreview: Cell[]; setPipePreview: (cells: Cell[]) => void; selectedId: string | null; selectedIds: string[]; activeTool: 'place' | 'select'; activeItemId: ItemId;
@@ -31,7 +31,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       !occupied.has(`${cell.x},${cell.y}`) &&
       (index === 0 || cells[index - 1].x !== cell.x || cells[index - 1].y !== cell.y));
     if (!path.length) return;
-    const sideNames = ['top', 'right', 'bottom', 'left'];
     const directionBetween = (a: Cell, b: Cell): Direction => {
       if (b.x > a.x) return 1;
       if (b.x < a.x) return 3;
@@ -163,7 +162,17 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     set(state => {
       const items = state.items.map(item => ({ ...item, state: { ...item.state } }));
       const byId = new Map(items.map(item => [item.id, item]));
+      const spatialIndex = buildSpatialIndex(items);
       let changed = false;
+      for (const item of items) {
+        const onTick = getItem(item.itemType)?.behavior?.onTick;
+        if (onTick) changed = onTick(item, {
+          deltaSeconds,
+          items,
+          getItem: id => byId.get(id),
+          getAdjacent: target => getAdjacentItems(target, spatialIndex).map(entry => entry.item),
+        }) || changed;
+      }
       for (const pipe of items) if (pipe.itemType === 'pipe' && pipe.state.flowing === true) { pipe.state.flowing = false; changed = true; }
       const markFlow = (segments: PlacedItem[]) => { for (const segment of segments) segment.state.flowing = true; };
       const energyPipes = items.filter(item => item.itemType === 'pipe' && item.state.pipeType === 'energy');
@@ -173,27 +182,31 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         const firstId = remaining.values().next().value as string;
         const queue = [byId.get(firstId)!], component: PlacedItem[] = [];
         remaining.delete(firstId);
-        while (queue.length) {
-          const current = queue.shift()!;
+        let cursor = 0;
+        while (cursor < queue.length) {
+          const current = queue[cursor++];
           component.push(current);
-          for (const candidate of energyPipes) {
-            if (!remaining.has(candidate.id)) continue;
-            if (pipePorts(current).some(side => arePipePortsConnected(current, side, candidate, ((side + 2) % 4) as Direction))) {
-              remaining.delete(candidate.id); queue.push(candidate);
+          for (const side of pipePorts(current)) {
+            const candidate = getNeighbor(current, side, spatialIndex);
+            if (!candidate || !remaining.has(candidate.id)) continue;
+            if (arePipePortsConnected(current, side, candidate, ((side + 2) % 4) as Direction)) {
+              remaining.delete(candidate.id);
+              queue.push(candidate);
             }
           }
         }
         components.push(component);
       }
+      const componentByPipe = new Map<string, PlacedItem[]>();
+      for (const component of components) for (const pipe of component) componentByPipe.set(pipe.id, component);
       const attachedDevices = (component: PlacedItem[]) => {
-        const ids = new Set<string>();
-        for (const pipe of component) for (const device of items) {
-          if (device.itemType !== 'energy-generator' && device.itemType !== 'battery') continue;
-          const dx = device.x - pipe.x, dy = device.y - pipe.y;
-          const side = dx === 0 && dy === -1 ? 0 : dx === 1 && dy === 0 ? 1 : dx === 0 && dy === 1 ? 2 : dx === -1 && dy === 0 ? 3 : -1;
-          if (side >= 0 && pipePorts(pipe).includes(side as Direction)) ids.add(device.id);
+        const devices = new Map<string, PlacedItem>();
+        for (const pipe of component) for (const { side, item: device } of getAdjacentItems(pipe, spatialIndex)) {
+          if ((device.itemType === 'energy-generator' || device.itemType === 'battery') && pipePorts(pipe).includes(side)) {
+            devices.set(device.id, device);
+          }
         }
-        return [...ids].map(id => byId.get(id)!);
+        return [...devices.values()];
       };
       for (const item of items) {
         if (item.itemType !== 'energy-generator') continue;
@@ -257,15 +270,14 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         const freeSpace = Math.max(0, wholeCapacity - wholeStored);
         if (freeSpace <= 0) continue;
         const progress = Math.min(0.999999, Math.max(0, Number(bitGenerator.state.bitProgress) || 0));
-        const adjacent = (candidate: PlacedItem) => Math.abs(candidate.x - bitGenerator.x) + Math.abs(candidate.y - bitGenerator.y) === 1;
-        const hasEnabledSwitch = items.some(candidate => candidate.itemType === 'switch' && candidate.state.enabled === true && adjacent(candidate));
+        const adjacent = getAdjacentItems(bitGenerator, spatialIndex).map(entry => entry.item);
+        const hasEnabledSwitch = adjacent.some(candidate => candidate.itemType === 'switch' && candidate.state.enabled === true);
         if (!hasEnabledSwitch) continue;
-        const sourceIds = new Set(items.filter(candidate =>
-          (candidate.itemType === 'energy-generator' || candidate.itemType === 'battery') && adjacent(candidate),
+        const sourceIds = new Set(adjacent.filter(candidate =>
+          candidate.itemType === 'energy-generator' || candidate.itemType === 'battery',
         ).map(candidate => candidate.id));
-        for (const pipe of energyPipes) {
-          if (!adjacent(pipe)) continue;
-          const network = components.find(component => component.some(segment => segment.id === pipe.id));
+        for (const pipe of adjacent.filter(candidate => candidate.itemType === 'pipe' && candidate.state.pipeType === 'energy')) {
+          const network = componentByPipe.get(pipe.id);
           if (network) for (const source of attachedDevices(network)) sourceIds.add(source.id);
         }
         const sources = [...sourceIds].map(id => byId.get(id)).filter((candidate): candidate is PlacedItem => !!candidate);
@@ -278,8 +290,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
           const consumed = Math.min(available, energyNeeded);
           if (consumed <= 0) continue;
           source.state.energy = available - consumed;
-          const sourcePipe = energyPipes.find(pipe => adjacent(pipe) && components.some(component => component.some(segment => segment.id === pipe.id)));
-          if (sourcePipe) { const network = components.find(component => component.some(segment => segment.id === sourcePipe.id)); if (network) markFlow(network); }
+          const sourcePipe = adjacent.find(candidate => candidate.itemType === 'pipe' && candidate.state.pipeType === 'energy');
+          if (sourcePipe) { const network = componentByPipe.get(sourcePipe.id); if (network) markFlow(network); }
           energyNeeded -= consumed;
           energyConsumed += consumed;
         }
@@ -292,9 +304,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         }
       }
 
-      // Currency-agnostic directed transport: Bit Generators and Storage are sources;
-      // Storage and Collectors are destinations. Each currency has its own inventory slot.
-      const itemPipes = items.filter(item => item.itemType === 'pipe' && item.state.pipeType === 'item');
+      // Currency-agnostic transport follows the shared directed pipe graph, including branches.
       const currencyEntries = (item: PlacedItem) => {
         const entries = Object.entries(item.state)
           .filter(([key, value]) => key.startsWith('currency_') && Number(value) > 0)
@@ -307,49 +317,24 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         const sourceCurrencies = source.itemType === 'bit-generator'
           ? [['bits', Math.max(0, Number(source.state.bitBuffer) || 0)] as const]
           : currencyEntries(source);
-        for (const [currency, initialAmount] of sourceCurrencies) {
-          let available = initialAmount;
+        for (const [currency] of sourceCurrencies) {
+          let available = source.itemType === 'bit-generator'
+            ? Math.max(0, Number(source.state.bitBuffer) || 0)
+            : Math.max(0, Number(source.state[`currency_${currency}`] ?? (currency === 'bits' ? source.state.bitAmount : 0)) || 0);
           if (available <= 0) continue;
-          const firstPipes = itemPipes.filter(pipe => {
-            const sides = pipeRouteSides(pipe);
-            return !!sides && Math.abs(pipe.x - source.x) + Math.abs(pipe.y - source.y) === 1 &&
-              sides.from === sideBetween(pipe, source);
-          });
-          for (const firstPipe of firstPipes) {
-            const path: PlacedItem[] = [];
-            const visited = new Set<string>();
-            let current: PlacedItem | undefined = firstPipe;
-            let target: PlacedItem | undefined;
-            while (current && !visited.has(current.id)) {
-              visited.add(current.id); path.push(current);
-              const sides = pipeRouteSides(current);
-              if (!sides) break;
-              const dx: number = sides.to === 1 ? 1 : sides.to === 3 ? -1 : 0;
-              const dy: number = sides.to === 2 ? 1 : sides.to === 0 ? -1 : 0;
-              const nextX: number = current.x + dx;
-              const nextY: number = current.y + dy;
-              const currentId: string = current.id;
-              const neighbor: PlacedItem | undefined = items.find(candidate => candidate.id !== currentId && candidate.x === nextX && candidate.y === nextY);
-              if (!neighbor) break;
-              if (neighbor.itemType === 'storage' || neighbor.itemType === 'collector') {
-                if (neighbor.id !== source.id) target = neighbor;
-                break;
-              }
-              if (neighbor.itemType !== 'pipe' || neighbor.state.pipeType !== 'item') break;
-              const nextSides = pipeRouteSides(neighbor);
-              if (!nextSides || nextSides.from !== ((sides.to + 2) % 4)) break;
-              current = neighbor;
-            }
-            if (!target || !path.length || available <= 0) continue;
-            const throughput = Math.min(...path.map(pipe => Math.max(0, Number(pipe.state.transferRate ?? 10) || 0))) * deltaSeconds;
+          const routes = findPipeRoutes(source, items, 'item', spatialIndex);
+          for (const route of routes) {
+            if (available <= 0) break;
+            const target = route.target;
+            const throughput = Math.min(...route.segments.map(pipe => Math.max(0, Number(pipe.state.transferRate ?? 10) || 0))) * deltaSeconds;
             const targetKey = `currency_${currency}`;
             const storedTotal = currencyEntries(target).reduce((sum, [, amount]) => sum + amount, 0);
             const capacity = target.itemType === 'storage' ? Math.max(0, Number(target.state.capacity ?? 1000) || 0) : Number.POSITIVE_INFINITY;
             const moved = Math.min(available, throughput, Math.max(0, capacity - storedTotal));
             if (moved <= 0) continue;
-            markFlow(path);
+            markFlow(route.segments);
             if (source.itemType === 'bit-generator') source.state.bitBuffer = Math.max(0, Number(source.state.bitBuffer) - moved);
-            else source.state[targetKey] = Math.max(0, Number(source.state[targetKey]) - moved);
+            else source.state[targetKey] = Math.max(0, Number(source.state[targetKey] ?? source.state.bitAmount ?? 0) - moved);
             target.state[targetKey] = Math.max(0, Number(target.state[targetKey]) || 0) + moved;
             available -= moved;
             changed = true;
