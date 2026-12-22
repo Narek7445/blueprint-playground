@@ -234,6 +234,30 @@ export default function PixiViewport() {
             graphic.roundRect(10, 10, TILE_SIZE - 20, TILE_SIZE - 20, 5).fill({ color, alpha: 0.12 + ratio * 0.12 }).stroke({ color, width: 1.8 });
             for (let row = 0; row < 2; row++) for (let col = 0; col < 2; col++) graphic.roundRect(14 + col * 11, 14 + row * 11, 7, 7, 1.5).fill({ color });
             graphic.moveTo(12, 39).lineTo(39, 12).stroke({ color, width: 1.5, alpha: 0.35 });
+          } else if (item.itemType === 'kb-generator') {
+            const color = def.visual?.accent ?? 0x2684d9;
+            const capacity = Math.max(1, Number(item.state.kbCapacity ?? 25) || 25);
+            const outputRatio = Math.min(1, Math.max(0, Number(item.state.currency_kb) || 0) / capacity);
+            const inputRatio = Math.min(1, Math.max(0, Number(item.state.byteInput) || 0) / Math.max(1, Number(item.state.byteInputCapacity ?? 2048) || 2048));
+            graphic.roundRect(4, 4, TILE_SIZE - 8, TILE_SIZE - 8, 8)
+              .fill({ color: def.visual?.surface ?? 0xe8f3ff })
+              .stroke({ color: selected ? DESIGN.canvas.selection : def.visual?.border ?? color, width: selected ? 2.5 : 1.5 });
+            graphic.roundRect(10, 10, TILE_SIZE - 20, TILE_SIZE - 20, 5)
+              .fill({ color, alpha: 0.10 + outputRatio * 0.12 })
+              .stroke({ color, width: 1.8 });
+            // Draw the same KB monogram used by the inventory icon, with a small
+            // output meter so the board representation reflects stored kilobytes.
+            graphic.moveTo(15, 15).lineTo(15, 34)
+              .moveTo(15, 24).lineTo(25, 15)
+              .moveTo(15, 24).lineTo(25, 34)
+              .stroke({ color, width: 2.8, cap: 'round', join: 'round' });
+            graphic.moveTo(29, 15).lineTo(29, 34)
+              .moveTo(29, 15).lineTo(34, 15).lineTo(37, 18).lineTo(37, 21).lineTo(34, 24).lineTo(29, 24)
+              .moveTo(29, 24).lineTo(35, 24).lineTo(38, 27).lineTo(38, 31).lineTo(35, 34).lineTo(29, 34)
+              .stroke({ color, width: 2.2, cap: 'round', join: 'round' });
+            graphic.roundRect(10, TILE_SIZE - 8, TILE_SIZE - 20, 3, 1.5).fill({ color, alpha: 0.16 });
+            if (inputRatio > 0) graphic.roundRect(10, TILE_SIZE - 8, (TILE_SIZE - 20) * inputRatio, 3, 1.5).fill({ color, alpha: 0.55 });
+            if (outputRatio > 0) graphic.roundRect(10, TILE_SIZE - 5, (TILE_SIZE - 20) * outputRatio, 2, 1).fill({ color });
           } else if (item.itemType === 'signal-block') {
             const color = def.visual?.accent ?? 0x20a66a;
             graphic.roundRect(4, 4, TILE_SIZE - 8, TILE_SIZE - 8, 8).fill({ color: def.visual?.surface ?? 0xe4f7ec }).stroke({ color: selected ? DESIGN.canvas.selection : def.visual?.border ?? color, width: selected ? 2.5 : 1.5 });

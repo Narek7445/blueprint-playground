@@ -15,6 +15,11 @@ export function getNodeVisualStateSignature(item: PlacedItem): string {
       return String(getCurrencyTotal(state)) + ':' + String(Math.max(1, Number(state.capacity) || 1000));
     case 'byte-generator':
       return String(Math.max(0, Number(state.currency_bytes) || 0)) + ':' + String(Math.max(0, Number(state.bitInput) || 0)) + ':' + String(Math.max(1, Number(state.byteCapacity) || 25));
+    case 'kb-generator':
+      return String(Math.max(0, Number(state.byteInput) || 0)) + ':' +
+        String(Math.max(0, Number(state.byteInputCapacity ?? 2048) || 2048)) + ':' +
+        String(Math.max(0, Number(state.currency_kb) || 0)) + ':' +
+        String(Math.max(1, Number(state.kbCapacity ?? 25) || 25));
     case 'battery':
       return String(Math.max(0, Number(state.energy) || 0)) + ':' + String(Math.max(0, Number(state.capacity) || 0));
     default:
