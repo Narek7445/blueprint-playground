@@ -77,6 +77,19 @@ registerItem({
 });
 
 registerItem({
+  id: 'kb-generator', name: 'KB Generator',
+  description: 'Converts incoming bytes into kilobytes at up to 40 bytes per second. Requires 40 energy per second and 1,024 input bytes for each KB.',
+  category: 'Production', color: 0x2684d9, visual: { surface: 0xe8f3ff, border: 0x2684d9, accent: 0x2684d9 }, footprint: { width: 1, height: 1 },
+  defaults: { byteInput: 0, byteInputCapacity: 2048, kbProgress: 0, kbCapacity: 25, currency_kb: 0 },
+  behavior: { getHoverProperties: item => [
+    { label: 'Conversion', value: '1,024 bytes → 1 KB' },
+    { label: 'Energy cost', value: '40 E / sec' },
+    { label: 'Input bytes', value: `${amount(item.state.byteInput)} / ${amount(item.state.byteInputCapacity ?? 2048)}` },
+    { label: 'Output KB', value: `${amount(item.state.currency_kb)} / ${amount(item.state.kbCapacity ?? 25)}` },
+  ] },
+});
+
+registerItem({
   id: 'storage', name: 'Storage',
   description: 'Stores currency delivered through connected item pipes.',
   category: 'Storage', color: 0x3287c9, visual: { surface: 0xe7f3ff, border: 0x3287c9, accent: 0x3287c9 }, footprint: { width: 1, height: 1 },

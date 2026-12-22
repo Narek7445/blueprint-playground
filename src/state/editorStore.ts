@@ -194,6 +194,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
       const energyPipes: PlacedItem[] = [];
       const bitGenerators: PlacedItem[] = [];
       const byteGenerators: PlacedItem[] = [];
+      const kbGenerators: PlacedItem[] = [];
       const itemPipes: PlacedItem[] = [];
       const transportSources: PlacedItem[] = [];
       for (const item of items) {
@@ -205,6 +206,9 @@ export const useEditorStore = create<EditorState>((set, get) => {
           transportSources.push(item);
         } else if (item.itemType === 'byte-generator') {
           byteGenerators.push(item);
+          transportSources.push(item);
+        } else if (item.itemType === 'kb-generator') {
+          kbGenerators.push(item);
           transportSources.push(item);
         } else if (item.itemType === 'storage') {
           transportSources.push(item);
@@ -394,6 +398,50 @@ export const useEditorStore = create<EditorState>((set, get) => {
         changed = true;
       }
 
+      // KB Generators convert bytes into kilobytes at 40 bytes and energy per second.
+      for (const kbGeneratorRef of kbGenerators) {
+        const kbGenerator = ensureWritable(kbGeneratorRef);
+        const kbCapacity = Math.max(0, Number(kbGenerator.state.kbCapacity ?? 25) || 0);
+        const storedKb = Math.min(kbCapacity, Math.max(0, Number(kbGenerator.state.currency_kb) || 0));
+        kbGenerator.state.currency_kb = storedKb;
+        const wholeKb = Math.floor(storedKb);
+        const freeKb = Math.max(0, Math.floor(kbCapacity) - wholeKb);
+        if (freeKb <= 0) continue;
+        const byteInput = Math.max(0, Number(kbGenerator.state.byteInput) || 0);
+        if (byteInput <= 0) continue;
+        const adjacent = getAdjacentItems(kbGenerator, spatialIndex).map(entry => entry.item);
+        const sourceIds = new Set(adjacent.filter(candidate => candidate.itemType === 'energy-generator' || candidate.itemType === 'battery').map(candidate => candidate.id));
+        for (const pipe of adjacent.filter(candidate => candidate.itemType === 'pipe' && candidate.state.pipeType === 'energy')) {
+          const network = componentByPipe.get(pipe.id);
+          if (network) for (const source of (devicesByPipe.get(pipe.id) ?? [])) sourceIds.add(source.id);
+        }
+        const sources = [...sourceIds].map(id => byId.get(id)).filter((candidate): candidate is PlacedItem => !!candidate);
+        const energyAvailable = sources.reduce((sum, source) => sum + Math.max(0, Number(source.state.energy) || 0), 0);
+        const progressBytes = Math.max(0, Number(kbGenerator.state.kbProgress) || 0);
+        const remainingByteCapacity = Math.max(0, freeKb * 1024 - progressBytes);
+        const bytesToConvert = Math.min(byteInput, energyAvailable, 40 * deltaSeconds, remainingByteCapacity);
+        if (bytesToConvert <= 0) continue;
+        let energyToConsume = bytesToConvert;
+        for (const sourceRef of sources) {
+          if (energyToConsume <= 0) break;
+          const source = byId.get(sourceRef.id) ?? sourceRef;
+          const available = Math.max(0, Number(source.state.energy) || 0);
+          const consumed = Math.min(available, energyToConsume);
+          if (consumed <= 0) continue;
+          ensureWritable(source).state.energy = available - consumed;
+          energyToConsume -= consumed;
+          const sourcePipe = adjacent.find(candidate => candidate.itemType === 'pipe' && candidate.state.pipeType === 'energy');
+          if (sourcePipe) { const network = componentByPipe.get(sourcePipe.id); if (network) markFlow(network); }
+        }
+        const consumedBytes = bytesToConvert - energyToConsume;
+        const totalProgressBytes = progressBytes + consumedBytes;
+        const producedKb = Math.min(freeKb, Math.floor((totalProgressBytes + 1e-9) / 1024));
+        kbGenerator.state.byteInput = Math.max(0, byteInput - consumedBytes);
+        kbGenerator.state.kbProgress = totalProgressBytes - producedKb * 1024;
+        if (producedKb > 0) kbGenerator.state.currency_kb = wholeKb + producedKb;
+        changed = true;
+      }
+
       // Currency-agnostic transport follows the shared directed pipe graph, including branches.
       const currencyEntries = (item: PlacedItem) =>
         Object.entries(getCurrencyAmounts(item.state)) as Array<readonly [string, number]>;
@@ -407,7 +455,9 @@ export const useEditorStore = create<EditorState>((set, get) => {
           ? [['bits', Math.max(0, Number(source.state.bitBuffer) || 0)] as const]
           : source.itemType === 'byte-generator'
             ? [['bytes', Math.max(0, Number(source.state.currency_bytes) || 0)] as const]
-            : currencyEntries(source);
+            : source.itemType === 'kb-generator'
+              ? [['kb', Math.max(0, Number(source.state.currency_kb) || 0)] as const]
+              : currencyEntries(source);
         for (const [currency] of sourceCurrencies) {
           const currentSource = byId.get(sourceRef.id) ?? sourceRef;
           let available = currentSource.itemType === 'bit-generator'
@@ -419,15 +469,21 @@ export const useEditorStore = create<EditorState>((set, get) => {
             const target = byId.get(route.target.id) ?? route.target;
             // A pipe's throughput is shared by every branch and currency using it this tick.
             const throughput = Math.min(...route.segments.map(pipe => itemPipeBudgets.get(pipe.id) ?? 0));
-            const targetKey = target.itemType === 'byte-generator' && currency === 'bits' ? 'bitInput' : `currency_${currency}`;
-            const storedTotal = target.itemType === 'byte-generator' && currency === 'bits'
+            const isBitInput = target.itemType === 'byte-generator' && currency === 'bits';
+            const isByteInput = target.itemType === 'kb-generator' && currency === 'bytes';
+            const targetKey = isBitInput ? 'bitInput' : isByteInput ? 'byteInput' : `currency_${currency}`;
+            const storedTotal = isBitInput
               ? Math.max(0, Number(target.state.bitInput) || 0)
-              : currencyEntries(target).reduce((sum, [, amount]) => sum + amount, 0);
+              : isByteInput
+                ? Math.max(0, Number(target.state.byteInput) || 0)
+                : currencyEntries(target).reduce((sum, [, amount]) => sum + amount, 0);
             const capacity = target.itemType === 'storage'
               ? Math.max(0, Number(target.state.capacity ?? 1000) || 0)
-              : target.itemType === 'byte-generator' && currency === 'bits'
+              : isBitInput
                 ? Math.max(0, Number(target.state.bitInputCapacity ?? 200) || 0)
-                : Number.POSITIVE_INFINITY;
+                : isByteInput
+                  ? Math.max(0, Number(target.state.byteInputCapacity ?? 2048) || 0)
+                  : Number.POSITIVE_INFINITY;
             const moved = Math.min(available, throughput, Math.max(0, capacity - storedTotal));
             if (moved <= 0) continue;
             for (const segment of route.segments) itemPipeBudgets.set(segment.id, Math.max(0, (itemPipeBudgets.get(segment.id) ?? 0) - moved));
@@ -435,6 +491,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
             const writableSource = ensureWritable(byId.get(sourceRef.id) ?? sourceRef);
             if (writableSource.itemType === 'bit-generator') writableSource.state.bitBuffer = Math.max(0, Number(writableSource.state.bitBuffer) - moved);
             else if (writableSource.itemType === 'byte-generator') writableSource.state.currency_bytes = Math.max(0, Number(writableSource.state.currency_bytes) - moved);
+            else if (writableSource.itemType === 'kb-generator') writableSource.state.currency_kb = Math.max(0, Number(writableSource.state.currency_kb) - moved);
             else {
               if (currency === 'bits' && Number(writableSource.state.bitAmount) > 0) {
                 if (!(Number(writableSource.state[targetKey]) > 0)) writableSource.state[targetKey] = Number(writableSource.state.bitAmount);

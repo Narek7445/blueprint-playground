@@ -93,6 +93,16 @@ export function getNodeStatus(item: PlacedItem, items: PlacedItem[], index: Spat
     if (!energy) return { label: 'NO ENERGY', detail: 'Connect an energy source with available energy.', tone: 'attention' };
     return { label: 'CONVERTING', detail: 'Converting 8 bits into 1 byte while consuming up to 40 energy per second.', tone: 'active' };
   }
+  if (item.itemType === 'kb-generator') {
+    const bytes = Math.max(0, Number(item.state.byteInput) || 0);
+    const kb = Math.max(0, Number(item.state.currency_kb) || 0);
+    const capacity = Math.max(0, Number(item.state.kbCapacity ?? 25) || 0);
+    const energy = bitGeneratorHasEnergy(item, index);
+    if (capacity > 0 && kb >= capacity) return { label: 'OUTPUT FULL', detail: 'KB output buffer is full; connect an item pipe to export kilobytes.', tone: 'attention' };
+    if (bytes <= 0) return { label: 'WAITING FOR BYTES', detail: 'Connect an item pipe from a Byte Generator or Storage containing bytes.', tone: 'idle' };
+    if (!energy) return { label: 'NO ENERGY', detail: 'Connect an energy source with available energy.', tone: 'attention' };
+    return { label: 'CONVERTING', detail: 'Converting 1,024 bytes into 1 KB while consuming up to 40 energy per second.', tone: 'active' };
+  }
   if (item.itemType === 'storage') {
     const total = currencyTotal(item);
     return { label: total > 0 ? 'STORING RESOURCES' : 'EMPTY', detail: total > 0 ? `${Math.floor(total)} resource units stored.` : 'Waiting for items on an input pipe.', tone: total > 0 ? 'active' : 'idle' };
